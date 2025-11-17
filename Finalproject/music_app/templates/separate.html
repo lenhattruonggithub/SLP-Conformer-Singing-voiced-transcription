@@ -1,0 +1,950 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="function-page" id="separatePage">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:10px">
+    <div>
+      <h2 style="margin-bottom:5px"><i class="fas fa-wave-square" style="color:#22c55e"></i> Separate into 4 tracks</h2>
+      <p style="color:#9ca3af;margin-bottom:0">Separate into Vocals, Bass, Drums, and Other using Demucs technology</p>
+    </div>
+    <button id="helpBtn" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:8px 16px;font-size:14px">
+      <i class="fas fa-question-circle"></i> Help
+    </button>
+  </div>
+
+  <!-- Upload section -->
+  <div class="upload-section" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px">
+    <label for="fileInput" style="flex:1;min-width:200px;padding:12px;border:2px dashed #8b5cf6;border-radius:8px;background:#1a1a1a;text-align:center;cursor:pointer;transition:all 0.2s;color:#9ca3af">
+      <i class="fas fa-upload"></i> Choose audio file
+      <input type="file" id="fileInput" accept="audio/*" style="display:none" />
+    </label>
+    <button class="record-btn" id="recordBtn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">🎙️ Mic</button>
+    <button class="stop-btn" id="stopBtn" disabled style="background:#374151">⏹️ Stop</button>
+    <div id="fileStatus" style="color:#22c55e;font-size:14px;display:none"></div>
+    <audio id="audioPreview" controls style="display:none;width:100%;margin-top:12px;border-radius:8px"></audio>
+  </div>
+
+  <!-- Waveform preview for input -->
+  <div id="inputWaveWrapper" style="display:none;background:#0f0f0f;border:1px solid #333;border-radius:10px;padding:18px;margin-bottom:20px">
+    <div style="color:#22c55e;font-weight:600;margin-bottom:12px">Preview audio file</div>
+    <div id="inputWaveform" style="height:120px"></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:12px">
+      <button id="inputPlayPause" class="action-btn" style="padding:8px 14px"><i class="fas fa-play"></i></button>
+      <span id="inputTimeDisplay" style="color:#cbd5e1;font-size:13px">0:00 / 0:00</span>
+    </div>
+  </div>
+
+  <!-- Action button -->
+  <div style="margin-bottom:20px">
+    <button id="startBtn" class="action-btn" style="background:linear-gradient(135deg,#22c55e,#16a34a);padding:14px 28px;font-size:16px;font-weight:600">
+      <i class="fas fa-magic"></i> Start track separation
+    </button>
+  </div>
+
+  <!-- Loading indicator -->
+  <div id="loadingBox" style="display:none;background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:24px;text-align:center;margin-bottom:20px">
+    <div style="color:#22c55e;font-size:18px;font-weight:600;margin-bottom:12px">
+      <i class="fas fa-spinner fa-spin"></i> Separating...
+    </div>
+    <div style="color:#9ca3af;font-size:14px">This process may take a few minutes depending on the audio file length</div>
+    <div style="margin-top:16px;width:100%;height:6px;background:#0f0f0f;border-radius:3px;overflow:hidden">
+      <div id="progressBar" style="height:100%;background:linear-gradient(90deg,#22c55e,#8b5cf6);width:0%;transition:width 0.3s"></div>
+    </div>
+  </div>
+
+  <!-- Results section -->
+  <div id="resultsBox" style="display:none;margin-top:24px">
+    <div style="color:#22c55e;font-weight:700;font-size:18px;margin-bottom:16px">
+      <i class="fas fa-check-circle"></i> Track separation complete!
+    </div>
+
+    <div id="bulkActionsGuest" style="display:none;margin-bottom:16px;color:#fbbf24;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.3);padding:12px;border-radius:10px">
+      <i class="fas fa-lock"></i> Please login to select, download, or save multiple tracks at once.
+    </div>
+
+    <div id="bulkActions" class="bulk-actions">
+      <div class="left-controls">
+        <label><input type="checkbox" id="selectAllTracks"> Select all tracks</label>
+        <span id="selectedCount">0 track selected</span>
+      </div>
+      <div class="right-controls">
+        <button type="button" id="downloadSelectedBtn" class="download-selected" disabled><i class="fas fa-download"></i> Download selected</button>
+        <button type="button" id="saveSelectedBtn" class="save-selected" disabled><i class="fas fa-save"></i> Save selected</button>
+      </div>
+    </div>
+    
+    <div id="tracksGrid" style="display:flex;flex-direction:column;gap:20px">
+      <!-- Tracks will be inserted here -->
+    </div>
+  </div>
+
+  <!-- Back button -->
+  <div style="margin-top:32px">
+    <a href="{{ url_for('dashboard') }}" class="back" style="display:inline-block;padding:10px 20px;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#9ca3af;text-decoration:none">
+      <i class="fas fa-arrow-left"></i> Go back
+    </a>
+  </div>
+</div>
+
+<!-- Help Modal -->
+<div id="helpModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:10000;overflow-y:auto;padding:40px 20px">
+  <div style="max-width:900px;margin:0 auto;background:#1a1a1a;border-radius:16px;padding:30px;border:1px solid #333;position:relative">
+    <button id="closeHelp" style="position:absolute;top:15px;right:15px;background:#ef4444;color:#fff;border:none;border-radius:8px;width:36px;height:36px;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center">&times;</button>
+    <h2 style="color:#22c55e;margin-bottom:20px;padding-right:40px">📖 Help Guide: Track Separation</h2>
+    <div id="helpContent" style="color:#e8e8e8;line-height:1.8">
+      <p style="color:#9ca3af;margin-bottom:20px">Loading guide...</p>
+    </div>
+  </div>
+</div>
+
+<style>
+.action-btn {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+.action-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
+}
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+.record-btn, .stop-btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: none;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+.record-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+}
+.file-input {
+  padding: 10px;
+  border: 1px solid #333;
+  border-radius: 8px;
+  background: #0f0f0f;
+  color: #e5e7eb;
+  font-size: 14px;
+}
+.track-card {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 12px;
+  padding: 20px;
+  transition: all 0.3s;
+  width: 100%;
+}
+.track-card:hover {
+  border-color: #22c55e;
+  box-shadow: 0 4px 20px rgba(34, 197, 94, 0.1);
+}
+.track-title {
+  color: #22c55e;
+  font-weight: 700;
+  font-size: 18px;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+}
+.track-waveform {
+  height: 80px;
+  background: #0f0f0f;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  border: 1px solid #2e2e2e;
+}
+.track-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.track-controls button {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.track-time {
+  color: #9ca3af;
+  font-size: 12px;
+}
+.track-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.track-actions a, .track-actions button {
+  flex: 1;
+  min-width: 100px;
+  text-align: center;
+  text-decoration: none;
+  font-size: 13px;
+}
+</style>
+
+<script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+<script>
+const user = "{{ session.get('user') or '' }}";
+const isLoggedIn = {{ 'true' if session.get('user') else 'false' }};
+
+// Helper function to check auth and redirect
+function requireAuth(callback) {
+  if (!isLoggedIn) {
+    const currentUrl = window.location.href;
+    sessionStorage.setItem('return_url', currentUrl);
+    sessionStorage.setItem('pending_action', JSON.stringify(callback));
+    
+    // Save output data if exists (for restore after login)
+    const resultsBox = document.getElementById('resultsBox');
+    if (resultsBox && resultsBox.style.display !== 'none') {
+      const tracksData = {};
+      const trackOrder = ['vocals', 'bass', 'drums', 'other'];
+      trackOrder.forEach(trackName => {
+        const downloadBtn = document.querySelector(`[data-filename][onclick*="${trackName}"]`);
+        const downloadLink = document.querySelector(`.download-track-btn[data-filename]`);
+        if (downloadBtn || downloadLink) {
+          // Try to get track data from DOM
+          const btn = downloadBtn || downloadLink;
+          if (btn && btn.dataset.downloadUrl) {
+            tracksData[trackName] = {
+              filename: btn.dataset.filename || '',
+              download_url: btn.dataset.downloadUrl,
+              preview_url: btn.href !== '#' ? btn.href : btn.dataset.downloadUrl
+            };
+          }
+        }
+      });
+      
+      if (Object.keys(tracksData).length > 0) {
+        sessionStorage.setItem('separate_output_data', JSON.stringify({ tracks: tracksData }));
+      }
+    }
+    
+    alert('⚠️ Please login to perform this action!');
+    window.location.href = `{{ url_for('login') }}?next=${encodeURIComponent(currentUrl)}`;
+    return false;
+  }
+  return true;
+}
+
+let separatedTracksData = {};
+let selectedTracks = new Set();
+let availableTrackNames = [];
+
+const bulkActions = document.getElementById('bulkActions');
+const bulkActionsGuest = document.getElementById('bulkActionsGuest');
+const downloadSelectedBtn = document.getElementById('downloadSelectedBtn');
+const saveSelectedBtn = document.getElementById('saveSelectedBtn');
+const selectAllTracks = document.getElementById('selectAllTracks');
+const selectedCountDisplay = document.getElementById('selectedCount');
+
+function toggleBulkVisibility() {
+  if (!bulkActions || !bulkActionsGuest) return;
+  if (isLoggedIn) {
+    bulkActions.style.display = 'flex';
+    bulkActionsGuest.style.display = 'none';
+  } else {
+    bulkActions.style.display = 'none';
+    bulkActionsGuest.style.display = 'block';
+  }
+}
+
+function updateBulkControls() {
+  const count = selectedTracks.size;
+  const total = availableTrackNames.length;
+  if (selectedCountDisplay) {
+    const label = count === 1 ? 'track' : 'tracks';
+    selectedCountDisplay.textContent = `${count} ${label} selected`;
+  }
+  if (downloadSelectedBtn) downloadSelectedBtn.disabled = !isLoggedIn || count === 0;
+  if (saveSelectedBtn) saveSelectedBtn.disabled = !isLoggedIn || count === 0;
+  if (selectAllTracks) {
+    selectAllTracks.indeterminate = count > 0 && count < total;
+    selectAllTracks.checked = total > 0 && count === total;
+  }
+}
+
+function resetBulkSelections() {
+  selectedTracks.clear();
+  if (selectAllTracks) {
+    selectAllTracks.checked = false;
+    selectAllTracks.indeterminate = false;
+  }
+  document.querySelectorAll('.track-select-checkbox').forEach(cb => {
+    cb.checked = false;
+  });
+  updateBulkControls();
+}
+
+if (selectAllTracks) {
+  selectAllTracks.addEventListener('change', () => {
+    if (!isLoggedIn) return;
+    if (selectAllTracks.checked) {
+      availableTrackNames.forEach(name => selectedTracks.add(name));
+    } else {
+      selectedTracks.clear();
+    }
+    document.querySelectorAll('.track-select-checkbox').forEach(cb => {
+      cb.checked = selectAllTracks.checked;
+    });
+    updateBulkControls();
+  });
+}
+
+if (downloadSelectedBtn) {
+  downloadSelectedBtn.addEventListener('click', async () => {
+    if (!isLoggedIn) {
+      requireAuth({ action: 'download', feature: 'Track Separation' });
+      return;
+    }
+    if (selectedTracks.size === 0) {
+      alert('Please select at least one track to download.');
+      return;
+    }
+    try {
+      for (const trackName of selectedTracks) {
+        const trackInfo = separatedTracksData[trackName];
+        if (trackInfo && trackInfo.download_url) {
+          await downloadTrackFile(trackInfo.download_url, trackInfo.filename || `${trackName}.mp3`);
+        }
+      }
+    } catch (error) {
+      alert('❌ Error during bulk download: ' + error.message);
+    }
+  });
+}
+
+if (saveSelectedBtn) {
+  saveSelectedBtn.addEventListener('click', async () => {
+    if (!isLoggedIn) {
+      requireAuth({ action: 'save', feature: 'Track Separation' });
+      return;
+    }
+    if (selectedTracks.size === 0) {
+      alert('Please select at least one track to save.');
+      return;
+    }
+    let successCount = 0;
+    let failCount = 0;
+    for (const trackName of selectedTracks) {
+      const trackInfo = separatedTracksData[trackName];
+      if (!trackInfo) continue;
+      const result = await saveTrack(trackName, trackInfo.filename, { silent: true });
+      if (result) successCount += 1; else failCount += 1;
+    }
+    resetBulkSelections();
+    if (successCount > 0) {
+      alert(`✅ Saved ${successCount} track${successCount === 1 ? '' : 's'} successfully!`);
+    }
+    if (failCount > 0) {
+      alert(`⚠️ ${failCount} track${failCount === 1 ? '' : 's'} could not be saved. They may already exist.`);
+    }
+  });
+}
+
+let audioBlob = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let inputWs = null;
+let trackWaves = {};
+
+// Check browser support for microphone
+function checkMicSupport() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert('Your browser does not support recording. Please use Chrome, Firefox, or Edge.');
+    return false;
+  }
+  if (!window.MediaRecorder) {
+    alert('Browser does not support MediaRecorder. Please update your browser.');
+    return false;
+  }
+  return true;
+}
+
+// Record button
+document.getElementById('recordBtn').addEventListener('click', async () => {
+  if (!checkMicSupport()) return;
+
+  try {
+    // Stop previous stream if exists
+    if (mediaRecorder && mediaRecorder.stream) {
+      mediaRecorder.stream.getTracks().forEach(track => track.stop());
+    }
+
+    // Check microphone permission state first
+    let permissionStatus = 'prompt';
+    if (navigator.permissions && navigator.permissions.query) {
+      try {
+        const result = await navigator.permissions.query({ name: 'microphone' });
+        permissionStatus = result.state;
+        console.log('Microphone permission state:', permissionStatus);
+        
+        // If permission is denied, show helpful message
+        if (result.state === 'denied') {
+          alert('⚠️ Microphone access has been denied.\n\nPlease:\n1. Click the 🔒 (lock) icon in the browser address bar\n2. Select "Allow" for Microphone\n3. Refresh the page and try again');
+          return;
+        }
+      } catch (permErr) {
+        console.log('Permission query not supported, proceeding...');
+      }
+    }
+
+    // Request microphone access (browser will prompt if permission is 'prompt')
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.stream = stream;
+    audioChunks = [];
+    
+    mediaRecorder.start();
+    document.getElementById('recordBtn').disabled = true;
+    document.getElementById('stopBtn').disabled = false;
+    document.getElementById('recordBtn').innerHTML = '🎙️ Đang ghi...';
+    
+    mediaRecorder.ondataavailable = e => {
+      if (e.data.size > 0) {
+        audioChunks.push(e.data);
+      }
+    };
+    
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(track => track.stop());
+      
+      if (audioChunks.length === 0) {
+        alert('Không có dữ liệu âm thanh được ghi lại.');
+        resetRecordButtons();
+        return;
+      }
+      
+      audioBlob = new Blob(audioChunks, {type: 'audio/webm'});
+      const url = URL.createObjectURL(audioBlob);
+      document.getElementById('audioPreview').src = url;
+      document.getElementById('audioPreview').style.display = 'block';
+      
+      // Load waveform
+      await loadInputWaveform(url);
+      
+      resetRecordButtons();
+      alert('Recording successful!');
+    };
+    
+    mediaRecorder.onerror = (e) => {
+      console.error('MediaRecorder error:', e);
+      alert('Recording error: ' + (e.error?.message || 'Unknown error'));
+      stream.getTracks().forEach(track => track.stop());
+      resetRecordButtons();
+    };
+    
+  } catch(e) {
+    console.error('Microphone error:', e);
+    let errorMsg = '';
+    let showInstructions = false;
+    
+    if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+      errorMsg = '⚠️ Microphone access has been denied.\n\n';
+      showInstructions = true;
+    } else if (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') {
+      errorMsg = '❌ Microphone not found. Please check your device.';
+    } else if (e.name === 'NotReadableError' || e.name === 'TrackStartError') {
+      errorMsg = '⚠️ Microphone is being used by another application. Please close the other application and try again.';
+    } else {
+      errorMsg = '❌ Error: ' + (e.message || e.name || 'Unknown error');
+    }
+    
+    if (showInstructions) {
+      errorMsg += 'Please follow these steps:\n\n';
+      errorMsg += '1. Click the 🔒 (lock) icon in the browser address bar\n';
+      errorMsg += '2. Find "Microphone" and select "Allow"\n';
+      errorMsg += '3. Refresh the page (F5) and try again\n\n';
+      errorMsg += 'Or go to Browser Settings → Privacy → Site Settings → Microphone';
+    }
+    
+    alert(errorMsg);
+    resetRecordButtons();
+  }
+});
+
+function resetRecordButtons() {
+  document.getElementById('recordBtn').disabled = false;
+  document.getElementById('stopBtn').disabled = true;
+  document.getElementById('recordBtn').innerHTML = '🎙️ Mic';
+}
+
+// Stop button
+document.getElementById('stopBtn').addEventListener('click', () => {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+  }
+  if (mediaRecorder && mediaRecorder.stream) {
+    mediaRecorder.stream.getTracks().forEach(track => track.stop());
+  }
+  resetRecordButtons();
+});
+
+// File input
+document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  const fileStatus = document.getElementById('fileStatus');
+  if (!file) {
+    if (fileStatus) fileStatus.style.display = 'none';
+    return;
+  }
+  audioBlob = file;
+  if (fileStatus) {
+    fileStatus.textContent = '✓ ' + file.name + ' (' + (file.size/1024/1024).toFixed(2) + ' MB)';
+    fileStatus.style.display = 'block';
+    fileStatus.style.color = '#22c55e';
+  }
+  const url = URL.createObjectURL(file);
+  document.getElementById('audioPreview').src = url;
+  document.getElementById('audioPreview').style.display = 'block';
+  await loadInputWaveform(url);
+  
+  // Update label text
+  const label = document.querySelector('label[for="fileInput"]');
+  if (label) label.innerHTML = '<i class="fas fa-file-audio"></i> ' + file.name + '<input type="file" id="fileInput" accept="audio/*" style="display:none" />';
+});
+
+// Load input waveform
+async function loadInputWaveform(url) {
+  const wrapper = document.getElementById('inputWaveWrapper');
+  wrapper.style.display = 'block';
+  
+  if (inputWs) {
+    inputWs.destroy();
+  }
+  
+  inputWs = WaveSurfer.create({
+    container: '#inputWaveform',
+    height: 120,
+    waveColor: '#22c55e',
+    progressColor: '#8b5cf6',
+    cursorColor: '#ffffff',
+    barWidth: 2,
+    barGap: 1,
+    responsive: true
+  });
+  
+  await inputWs.load(url);
+  
+  const playBtn = document.getElementById('inputPlayPause');
+  const timeDisplay = document.getElementById('inputTimeDisplay');
+  
+  playBtn.onclick = () => {
+    if (inputWs.isPlaying()) {
+      inputWs.pause();
+      playBtn.innerHTML = '<i class="fas fa-play"></i>';
+    } else {
+      inputWs.play();
+      playBtn.innerHTML = '<i class="fas fa-pause"></i>';
+    }
+  };
+  
+  inputWs.on('timeupdate', (time) => {
+    const current = formatTime(time);
+    const total = formatTime(inputWs.getDuration() || 0);
+    timeDisplay.textContent = `${current} / ${total}`;
+  });
+  
+  inputWs.on('finish', () => {
+    playBtn.innerHTML = '<i class="fas fa-play"></i>';
+  });
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// Start separation
+document.getElementById('startBtn').addEventListener('click', async () => {
+  if (!audioBlob) {
+    alert('⚠️ Vui lòng chọn file nhạc hoặc ghi âm trước!');
+    return;
+  }
+  
+  const formData = new FormData();
+  formData.append('audio', audioBlob);
+  
+  // Show loading
+  document.getElementById('loadingBox').style.display = 'block';
+  document.getElementById('resultsBox').style.display = 'none';
+  document.getElementById('startBtn').disabled = true;
+  
+  // Simulate progress
+  let progress = 0;
+  const progressInterval = setInterval(() => {
+    progress += Math.random() * 15;
+    if (progress > 90) progress = 90;
+    document.getElementById('progressBar').style.width = progress + '%';
+  }, 500);
+  
+  try {
+    const response = await fetch('/api/separate-tracks', {
+      method: 'POST',
+      body: formData
+    });
+    
+    clearInterval(progressInterval);
+    document.getElementById('progressBar').style.width = '100%';
+    
+    const result = await response.json();
+    
+    document.getElementById('loadingBox').style.display = 'none';
+    document.getElementById('startBtn').disabled = false;
+    
+    if (result.success) {
+      document.getElementById('resultsBox').style.display = 'block';
+      // Save output data to sessionStorage for potential restore after login
+      sessionStorage.setItem('separate_output_data', JSON.stringify({ tracks: result.tracks }));
+      displaySeparatedTracks(result.tracks);
+    } else {
+      alert(`❌ Lỗi: ${result.error}`);
+    }
+  } catch (error) {
+    clearInterval(progressInterval);
+    document.getElementById('loadingBox').style.display = 'none';
+    document.getElementById('startBtn').disabled = false;
+    alert(`❌ Connection error: ${error.message}`);
+  }
+});
+
+// Display separated tracks
+async function displaySeparatedTracks(tracks) {
+  const grid = document.getElementById('tracksGrid');
+  grid.innerHTML = '';
+  
+  const trackOrder = ['vocals', 'bass', 'drums', 'other'];
+  const trackLabels = {
+    'vocals': { name: 'Vocals', icon: '🎤', color: '#22c55e' },
+    'bass': { name: 'Bass', icon: '🎸', color: '#8b5cf6' },
+    'drums': { name: 'Drums', icon: '🥁', color: '#f59e0b' },
+    'other': { name: 'Other', icon: '🎹', color: '#3b82f6' }
+  };
+  separatedTracksData = tracks || {};
+  selectedTracks.clear();
+  availableTrackNames = [];
+  toggleBulkVisibility();
+  if (selectAllTracks) {
+    selectAllTracks.checked = false;
+    selectAllTracks.indeterminate = false;
+  }
+  updateBulkControls();
+  
+  for (const trackName of trackOrder) {
+    if (!tracks[trackName]) continue;
+    
+    const trackInfo = tracks[trackName];
+    const label = trackLabels[trackName] || { name: trackName.toUpperCase(), icon: '🎵', color: '#22c55e' };
+    availableTrackNames.push(trackName);
+    
+    const card = document.createElement('div');
+    card.className = 'track-card';
+    card.innerHTML = `
+      <div class="track-title" style="color:${label.color}">
+        ${label.icon} ${label.name}
+      </div>
+      <div id="waveform-${trackName}" class="track-waveform"></div>
+      <div class="track-controls">
+        <button id="play-${trackName}" class="action-btn" style="background:${label.color}">
+          <i class="fas fa-play"></i>
+        </button>
+        <span id="time-${trackName}" class="track-time">0:00 / 0:00</span>
+      </div>
+      <div class="track-actions">
+        ${isLoggedIn ? `
+        <a href="#" class="action-btn download-track-btn" data-download-url="${trackInfo.download_url}" data-filename="${trackInfo.filename}" style="background:linear-gradient(135deg,#22c55e,#16a34a)">
+          <i class="fas fa-file-arrow-down"></i> Download
+        </a>
+        <button onclick="saveTrack('${trackName}', '${trackInfo.filename}')" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">
+          <i class="fas fa-save"></i> Save
+        </button>
+        ` : `
+        <a href="#" class="action-btn download-track-btn" data-download-url="${trackInfo.download_url}" data-filename="${trackInfo.filename}" style="background:linear-gradient(135deg,#22c55e,#16a34a);opacity:0.5;cursor:not-allowed;pointer-events:none" title="Please login to download files">
+          <i class="fas fa-file-arrow-down"></i> Download
+        </a>
+        <button onclick="saveTrack('${trackName}', '${trackInfo.filename}')" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);opacity:0.5;cursor:not-allowed;pointer-events:none" title="Please login to save files">
+          <i class="fas fa-save"></i> Save
+        </button>
+        `}
+      </div>
+      ${isLoggedIn ? `
+      <label class="select-track-label">
+        <input type="checkbox" class="track-select-checkbox" data-track="${trackName}">
+        Select this track
+      </label>
+      ` : ''}
+    `;
+    
+    grid.appendChild(card);
+    
+    // Load waveform using preview_url (no auth required) - allows review
+    const previewUrl = trackInfo.preview_url || trackInfo.download_url;
+    await loadTrackWaveform(trackName, previewUrl, label.color);
+
+    if (isLoggedIn) {
+      const checkbox = card.querySelector('.track-select-checkbox');
+      if (checkbox) {
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) {
+            selectedTracks.add(trackName);
+          } else {
+            selectedTracks.delete(trackName);
+          }
+          updateBulkControls();
+        });
+      }
+    }
+  }
+  
+  // Download buttons require auth (same as save)
+  // But preview/playback works without auth using preview_url
+  setTimeout(() => {
+    document.querySelectorAll('.download-track-btn').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const downloadUrl = btn.getAttribute('data-download-url');
+        const filename = btn.getAttribute('data-filename') || 'track_output.mp3';
+        
+        if (!downloadUrl) {
+          alert('No download URL available');
+          return;
+        }
+        
+        if (!requireAuth({action: 'download', url: downloadUrl})) {
+          return;
+        }
+        
+        try {
+          await downloadTrackFile(downloadUrl, filename);
+        } catch (error) {
+          console.error('Download error:', error);
+          alert('Error downloading file: ' + error.message);
+        }
+      });
+    });
+  }, 0);
+
+  updateBulkControls();
+}
+
+async function downloadTrackFile(downloadUrl, filename) {
+  const response = await fetch(downloadUrl);
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Unauthorized. Please login to download files.');
+    }
+    throw new Error(`Download failed: ${response.statusText}`);
+  }
+
+  const blob = await response.blob();
+  const blobStart = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  if (blobStart[0] === 0x3C || (blobStart[0] === 0x3C && blobStart[1] === 0x21) ||
+      (blobStart[0] === 0x3C && (blobStart[1] === 0x68 || blobStart[1] === 0x48))) {
+    throw new Error('Server returned HTML instead of audio file. Please try again.');
+  }
+
+  const blobUrl = URL.createObjectURL(blob);
+  const downloadAnchor = document.createElement('a');
+  downloadAnchor.href = blobUrl;
+  downloadAnchor.download = filename;
+  downloadAnchor.style.display = 'none';
+  document.body.appendChild(downloadAnchor);
+  downloadAnchor.click();
+  document.body.removeChild(downloadAnchor);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+}
+
+// Load waveform for each track
+async function loadTrackWaveform(trackName, url, color) {
+  const container = document.getElementById(`waveform-${trackName}`);
+  
+  if (trackWaves[trackName]) {
+    trackWaves[trackName].destroy();
+  }
+  
+  trackWaves[trackName] = WaveSurfer.create({
+    container: `#waveform-${trackName}`,
+    height: 80,
+    waveColor: color,
+    progressColor: '#ffffff',
+    cursorColor: '#ffffff',
+    barWidth: 2,
+    barGap: 1,
+    responsive: true
+  });
+  
+  await trackWaves[trackName].load(url);
+  
+  const playBtn = document.getElementById(`play-${trackName}`);
+  const timeDisplay = document.getElementById(`time-${trackName}`);
+  
+  playBtn.onclick = () => {
+    // Stop other tracks
+    Object.keys(trackWaves).forEach(key => {
+      if (key !== trackName && trackWaves[key].isPlaying()) {
+        trackWaves[key].pause();
+        const btn = document.getElementById(`play-${key}`);
+        if (btn) btn.innerHTML = '<i class="fas fa-play"></i>';
+      }
+    });
+    
+    if (trackWaves[trackName].isPlaying()) {
+      trackWaves[trackName].pause();
+      playBtn.innerHTML = '<i class="fas fa-play"></i>';
+    } else {
+      trackWaves[trackName].play();
+      playBtn.innerHTML = '<i class="fas fa-pause"></i>';
+    }
+  };
+  
+  trackWaves[trackName].on('timeupdate', (time) => {
+    const current = formatTime(time);
+    const total = formatTime(trackWaves[trackName].getDuration() || 0);
+    timeDisplay.textContent = `${current} / ${total}`;
+  });
+  
+  trackWaves[trackName].on('finish', () => {
+    playBtn.innerHTML = '<i class="fas fa-play"></i>';
+  });
+}
+
+// Save track function
+async function saveTrack(trackName, filename, options = {}) {
+  const silent = options.silent === true;
+  if (!requireAuth({action: 'save', filename: filename, feature: 'Track Separation', track_name: trackName})) {
+    return false;
+  }
+  
+  // Save current URL to sessionStorage so we can return here after saving
+  sessionStorage.setItem('return_url', window.location.href);
+  
+  try {
+    const body = new URLSearchParams({ filename: filename, feature: 'Track Separation' });
+    const response = await fetch('{{ url_for('save_file') }}', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      body: body
+    });
+    
+    const contentType = response.headers.get('Content-Type') || '';
+    let result = {};
+    if (contentType.includes('application/json')) {
+      result = await response.json();
+    } else if (!response.ok) {
+      throw new Error('Unable to save file');
+    }
+
+    if (!response.ok || result.success === false) {
+      const errorMessage = (result && result.error) ? result.error : 'Unable to save track';
+      if (!silent) alert(`❌ ${errorMessage}`);
+      return false;
+    }
+
+    if (!silent) {
+      const message = (result && result.message) ? result.message : `Saved ${trackName} successfully!`;
+      alert(`✅ ${message}`);
+    }
+    return true;
+  } catch (error) {
+    console.error('Save track error:', error);
+    if (!silent) alert(`❌ Error: ${error.message}`);
+    return false;
+  }
+}
+
+// Restore output after login
+function restoreOutputIfExists() {
+  const outputDataStr = sessionStorage.getItem('separate_output_data');
+  if (outputDataStr) {
+    try {
+      const outputData = JSON.parse(outputDataStr);
+      if (outputData.tracks && Object.keys(outputData.tracks).length > 0) {
+        document.getElementById('resultsBox').style.display = 'block';
+        displaySeparatedTracks(outputData.tracks);
+        sessionStorage.removeItem('separate_output_data');
+      }
+    } catch(e) {
+      console.error('Error restoring output:', e);
+    }
+  }
+}
+
+// Help modal functionality
+const guidesBaseUrl = '{{ url_for("static", filename="guides/") }}';
+document.getElementById('helpBtn').addEventListener('click', async () => {
+  const modal = document.getElementById('helpModal');
+  const content = document.getElementById('helpContent');
+  modal.style.display = 'block';
+  
+  // Load help content from file
+  try {
+    const response = await fetch(guidesBaseUrl + 'separate_guide.txt');
+    if (response.ok) {
+      const text = await response.text();
+      let html = text.replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>');
+      html = '<p>' + html + '</p>';
+      html = html.replace(/\[img:([^\]]+)\]/g, function(match, filename) {
+        return '<img src="' + guidesBaseUrl + filename + '" style="max-width:100%;border-radius:8px;margin:15px 0" alt="Guide image">';
+      });
+      content.innerHTML = html;
+    } else {
+      content.innerHTML = '<p style="color:#9ca3af">Help guide will be available soon. Please check back later.</p>';
+    }
+  } catch (e) {
+    content.innerHTML = '<p style="color:#9ca3af">Help guide will be available soon. Please check back later.</p>';
+  }
+});
+
+document.getElementById('closeHelp').addEventListener('click', () => {
+  document.getElementById('helpModal').style.display = 'none';
+});
+
+document.getElementById('helpModal').addEventListener('click', (e) => {
+  if (e.target.id === 'helpModal') {
+    document.getElementById('helpModal').style.display = 'none';
+  }
+});
+
+// Check if returning from login and execute pending save action
+window.addEventListener('DOMContentLoaded', () => {
+  // Restore output if exists (after login)
+  restoreOutputIfExists();
+  
+  const pendingAction = sessionStorage.getItem('pending_action');
+  if (pendingAction && isLoggedIn) {
+    const action = JSON.parse(pendingAction);
+    sessionStorage.removeItem('pending_action');
+    
+    if (action.action === 'save') {
+      // Auto-save after login
+      saveTrack(action.track_name || 'track', action.filename);
+    } else if (action.action === 'download') {
+      // Auto-download after login
+      window.open(action.url, '_blank');
+    }
+  }
+});
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+  if (inputWs) inputWs.destroy();
+  Object.values(trackWaves).forEach(ws => ws.destroy());
+  if (mediaRecorder && mediaRecorder.stream) {
+    mediaRecorder.stream.getTracks().forEach(track => track.stop());
+  }
+});
+</script>
+
+{% endblock %}

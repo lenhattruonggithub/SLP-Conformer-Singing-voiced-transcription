@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Singing Voice Transcription - Convert Voice to Musical Notes</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- OpenSheetMusicDisplay for sheet music rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.5/build/opensheetmusicdisplay.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎵 Singing Voice Transcription</h1>
+            <p class="subtitle">Convert singing voice to musical notes and display sheet music</p>
+        </header>
+
+        <main>
+            <!-- Status Indicator -->
+            <div class="status-indicator idle" id="statusIndicator">
+                <span class="status-dot idle" id="statusDot"></span>
+                <span id="statusText">Ready</span>
+            </div>
+
+            <!-- Input Section -->
+            <section class="input-section">
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="file">📁 Upload File</button>
+                    <button class="tab-btn" data-tab="youtube">🎬 YouTube URL</button>
+                </div>
+
+                <!-- File Upload Tab -->
+                <div class="tab-content active" id="file-tab">
+                    <div class="upload-area" id="uploadArea">
+                        <input type="file" id="audioFile" accept="audio/*" style="display: none;">
+                        <div class="upload-placeholder">
+                            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <p>Drag and drop audio files here or click to select</p>
+                            <p class="file-info">Supported: WAV, MP3, M4A, FLAC, OGG</p>
+                        </div>
+                        <div class="file-selected" id="fileSelected" style="display: none;">
+                            <p><strong>Selected file:</strong> <span id="fileName"></span></p>
+                            <button class="btn-secondary" onclick="clearFile()">Choose again</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- YouTube URL Tab -->
+                <div class="tab-content" id="youtube-tab">
+                    <div class="input-group">
+                        <label for="youtubeUrl">YouTube URL:</label>
+                        <input type="url" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=...">
+                    </div>
+                    <div class="input-group">
+                        <label>
+                            <input type="checkbox" id="createVideo" style="margin-right: 8px;">
+                            Create video with instrument (takes longer)
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Settings -->
+                <div class="settings">
+                    <div class="input-group">
+                        <label for="instrument">Instrument:</label>
+                        <select id="instrument">
+                            <option value="trumpet">🎺 Trumpet</option>
+                            <option value="violin">🎻 Violin</option>
+                            <option value="piano">🎹 Piano</option>
+                            <option value="flute">🎵 Flute</option>
+                            <option value="saxophone">🎷 Saxophone</option>
+                            <option value="clarinet">🎼 Clarinet</option>
+                            <option value="cello">🎻 Cello</option>
+                            <option value="guitar">🎸 Guitar</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label for="batchSize">Batch Size:</label>
+                        <input type="number" id="batchSize" value="8" min="1" max="32">
+                    </div>
+                </div>
+
+                <button class="btn-primary" id="transcribeBtn" onclick="startTranscription()">
+                    <span class="btn-text">🎤 Start Transcription</span>
+                    <span class="btn-loader" style="display: none;">⏳ Processing...</span>
+                </button>
+            </section>
+
+            <!-- Results Section -->
+            <section class="results-section" id="resultsSection" style="display: none;">
+                <h2>📊 Transcription Results</h2>
+                
+                <!-- Stats -->
+                <div class="stats">
+                    <div class="stat-card">
+                        <div class="stat-value" id="totalNotes">0</div>
+                        <div class="stat-label">Total Notes</div>
+                    </div>
+                </div>
+
+                <!-- Sheet Music Display -->
+                <div class="sheet-music-container">
+                    <h3>🎼 Sheet Music</h3>
+                    <div id="sheetMusicDisplay" class="sheet-music-display">
+                        <p class="loading-text">Loading sheet music...</p>
+                    </div>
+                </div>
+
+                <!-- Video Display -->
+                <div class="video-container" id="videoContainer" style="display: none;">
+                    <h3>🎬 Video with Instrument</h3>
+                    <video id="resultVideo" controls style="width: 100%; max-width: 800px; border-radius: 10px; margin-top: 20px;">
+                        Your browser does not support the video tag.
+                    </video>
+                </div>
+
+                <!-- Download Links -->
+                <div class="download-section">
+                    <h3>💾 Download</h3>
+                    <div class="download-buttons">
+                        <a id="downloadMidi" class="btn-download" download>
+                            📄 Download MIDI
+                        </a>
+                        <a id="downloadTxt" class="btn-download" download>
+                            📝 Download TXT
+                        </a>
+                        <a id="downloadMusicXML" class="btn-download" download>
+                            🎼 Download MusicXML
+                        </a>
+                        <a id="downloadPDF" class="btn-download" download style="display: none;">
+                            📑 Download PDF
+                        </a>
+                        <a id="downloadVideo" class="btn-download" download style="display: none;">
+                            🎬 Download Video
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <a href="http://127.0.0.1:5001" class="btn-back">← Go back</a>
+                </div>
+            </section>
+
+            <!-- Error Section -->
+            <div class="error-message" id="errorMessage" style="display: none;">
+                <p id="errorText"></p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Update status indicator
+        function updateStatus(status, text) {
+            const indicator = document.getElementById('statusIndicator');
+            const dot = document.getElementById('statusDot');
+            const textEl = document.getElementById('statusText');
+            
+            indicator.className = `status-indicator ${status}`;
+            dot.className = `status-dot ${status}`;
+            textEl.textContent = text;
+        }
+
+        // Tab switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.tab;
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById(`${tab}-tab`).classList.add('active');
+            });
+        });
+
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const audioFileInput = document.getElementById('audioFile');
+        const fileSelected = document.getElementById('fileSelected');
+        const fileName = document.getElementById('fileName');
+
+        uploadArea.addEventListener('click', () => {
+            audioFileInput.click();
+        });
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        audioFileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            if (!file.type.startsWith('audio/')) {
+                showError('Please select an audio file!');
+                return;
+            }
+            fileName.textContent = file.name;
+            fileSelected.style.display = 'block';
+            uploadArea.querySelector('.upload-placeholder').style.display = 'none';
+        }
+
+        function clearFile() {
+            audioFileInput.value = '';
+            fileSelected.style.display = 'none';
+            uploadArea.querySelector('.upload-placeholder').style.display = 'block';
+        }
+
+        // Transcription
+        async function startTranscription() {
+            const transcribeBtn = document.getElementById('transcribeBtn');
+            const btnText = transcribeBtn.querySelector('.btn-text');
+            const btnLoader = transcribeBtn.querySelector('.btn-loader');
+            const resultsSection = document.getElementById('resultsSection');
+            const errorMessage = document.getElementById('errorMessage');
+
+            // Hide previous results and errors
+            resultsSection.style.display = 'none';
+            errorMessage.style.display = 'none';
+
+            // Get source type
+            const activeTab = document.querySelector('.tab-btn.active').dataset.tab;
+            const sourceType = activeTab === 'file' ? 'file' : 'youtube';
+
+            // Validate input
+            if (sourceType === 'file' && !audioFileInput.files[0]) {
+                showError('Please select an audio file!');
+                return;
+            }
+            if (sourceType === 'youtube') {
+                const youtubeUrl = document.getElementById('youtubeUrl').value;
+                if (!youtubeUrl) {
+                    showError('Please enter a YouTube URL!');
+                    return;
+                }
+            }
+
+            // Show loading
+            transcribeBtn.disabled = true;
+            btnText.style.display = 'none';
+            btnLoader.style.display = 'inline';
+            updateStatus('processing', 'Processing audio file...');
+
+            try {
+                const formData = new FormData();
+                formData.append('source_type', sourceType);
+                formData.append('instrument', document.getElementById('instrument').value);
+                formData.append('batch_size', document.getElementById('batchSize').value);
+
+                if (sourceType === 'file') {
+                    formData.append('audio_file', audioFileInput.files[0]);
+                } else {
+                    formData.append('youtube_url', document.getElementById('youtubeUrl').value);
+                    formData.append('create_video', document.getElementById('createVideo').checked);
+                }
+
+                const response = await fetch('/api/transcribe', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                // Check if response is OK
+                if (!response.ok) {
+                    // Try to parse as JSON first
+                    let errorData;
+                    const contentType = response.headers.get('content-type');
+                    if (contentType && contentType.includes('application/json')) {
+                        try {
+                            errorData = await response.json();
+                            throw new Error(errorData.error || errorData.message || `HTTP ${response.status}: ${response.statusText}`);
+                        } catch (jsonError) {
+                            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                        }
+                    } else {
+                        // If not JSON, read as text to see what we got
+                        const text = await response.text();
+                        console.error('Non-JSON response:', text.substring(0, 200));
+                        throw new Error(`Server error (HTTP ${response.status}). Response is not JSON.`);
+                    }
+                }
+
+                // Parse JSON response
+                let data;
+                try {
+                    const contentType = response.headers.get('content-type');
+                    if (!contentType || !contentType.includes('application/json')) {
+                        throw new Error('Response is not JSON');
+                    }
+                    data = await response.json();
+                } catch (jsonError) {
+                    console.error('JSON parse error:', jsonError);
+                    throw new Error('Unable to parse response from server. Please check console for details.');
+                }
+
+                // Display results
+                displayResults(data);
+                updateStatus('completed', 'Transcription completed successfully!');
+
+            } catch (error) {
+                console.error('Transcription error:', error);
+                showError(error.message || 'An error occurred during transcription');
+                updateStatus('error', 'Transcription failed');
+            } finally {
+                transcribeBtn.disabled = false;
+                btnText.style.display = 'inline';
+                btnLoader.style.display = 'none';
+            }
+        }
+
+        function displayResults(data) {
+            // Show results section
+            const resultsSection = document.getElementById('resultsSection');
+            resultsSection.style.display = 'block';
+
+            // Update stats
+            document.getElementById('totalNotes').textContent = data.total_notes;
+
+            // Set download links
+            if (data.files.midi) {
+                document.getElementById('downloadMidi').href = data.files.midi;
+                document.getElementById('downloadMidi').style.display = 'inline-block';
+            }
+            if (data.files.txt) {
+                document.getElementById('downloadTxt').href = data.files.txt;
+                document.getElementById('downloadTxt').style.display = 'inline-block';
+            }
+            if (data.files.musicxml) {
+                document.getElementById('downloadMusicXML').href = data.files.musicxml;
+                document.getElementById('downloadMusicXML').style.display = 'inline-block';
+                // Load sheet music
+                loadSheetMusic(data.files.musicxml);
+            } else {
+                document.getElementById('sheetMusicDisplay').innerHTML = 
+                    '<p class="error-text">Unable to load sheet music. Please download MusicXML and open with other software.</p>';
+            }
+            
+            // Show PDF download if available
+            if (data.files.pdf) {
+                document.getElementById('downloadPDF').href = data.files.pdf;
+                document.getElementById('downloadPDF').style.display = 'inline-block';
+            }
+            
+            // Show video if available
+            if (data.files.video) {
+                const videoContainer = document.getElementById('videoContainer');
+                const videoElement = document.getElementById('resultVideo');
+                videoElement.src = data.files.video;
+                videoContainer.style.display = 'block';
+                
+                document.getElementById('downloadVideo').href = data.files.video;
+                document.getElementById('downloadVideo').style.display = 'inline-block';
+            } else {
+                document.getElementById('videoContainer').style.display = 'none';
+                document.getElementById('downloadVideo').style.display = 'none';
+            }
+        }
+
+        async function loadSheetMusic(musicxmlUrl) {
+            const displayDiv = document.getElementById('sheetMusicDisplay');
+            displayDiv.innerHTML = '<p class="loading-text">Loading sheet music...</p>';
+
+            try {
+                // Fetch MusicXML file
+                const response = await fetch(musicxmlUrl);
+                const musicxmlText = await response.text();
+
+                // Create OpenSheetMusicDisplay instance
+                const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(displayDiv, {
+                    backend: "svg",
+                    autoResize: true,
+                    drawTitle: true,
+                    drawPartNames: true,
+                    drawMeasureNumbers: true,
+                    drawTimeSignatures: true
+                });
+
+                // Load and render
+                await osmd.load(musicxmlText);
+                osmd.render();
+
+            } catch (error) {
+                console.error('Error loading sheet music:', error);
+                displayDiv.innerHTML = 
+                    '<p class="error-text">Unable to display sheet music. Please download MusicXML and open with other software.</p>';
+            }
+        }
+
+        function showError(message) {
+            const errorMessage = document.getElementById('errorMessage');
+            const errorText = document.getElementById('errorText');
+            errorText.textContent = message;
+            errorMessage.style.display = 'block';
+        }
+
+    </script>
+</body>
+</html>

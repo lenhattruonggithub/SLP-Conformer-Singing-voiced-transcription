@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="function-page">
+  <h2>🎵 Extract Melody</h2>
+
+  <div class="upload-section">
+    <input type="file" id="fileInput" accept="audio/*">
+    <button class="record-btn" id="recordBtn">🎙️ Record</button>
+    <button class="stop-btn" id="stopBtn" disabled>⏹️ Stop</button>
+  </div>
+
+  <audio id="audioPreview" controls style="display:none;"></audio>
+
+  <div class="button-group">
+    <button class="action-btn" id="startBtn">Start</button>
+    {% if session.get('user') %}
+    <button class="action-btn" id="saveBtn">💾 Save</button>
+    <button class="action-btn" id="downloadBtn">⬇️ Download</button>
+    {% else %}
+    <button class="action-btn" id="saveBtn" disabled style="opacity:0.5;cursor:not-allowed" title="Please login to save files">💾 Save</button>
+    <button class="action-btn" id="downloadBtn" disabled style="opacity:0.5;cursor:not-allowed" title="Please login to download files">⬇️ Download</button>
+    {% endif %}
+  </div>
+
+  <a href="{{ url_for('dashboard') }}" class="back">← Go back</a>
+</div>
+
+<div id="popup" class="popup-message"></div>
+
+<script>
+let audioBlob=null,mediaRecorder,audioChunks=[];
+const popup=document.getElementById("popup");
+const user="{{ session.get('user') or '' }}";
+
+function showPopup(m){
+  popup.textContent=m;
+  popup.style.display="block";
+  setTimeout(()=>popup.style.display="none",3000);
+}
+
+document.getElementById("recordBtn").addEventListener("click",async()=>{
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRecorder=new MediaRecorder(s);
+    audioChunks=[];
+    mediaRecorder.start();
+    document.getElementById("recordBtn").disabled=true;
+    document.getElementById("stopBtn").disabled=false;
+    mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+    mediaRecorder.onstop=()=>{
+      audioBlob=new Blob(audioChunks,{type:"audio/wav"});
+      const a=document.getElementById("audioPreview");
+      a.src=URL.createObjectURL(audioBlob);
+      a.style.display="block";
+      showPopup("🎤 Ghi âm hoàn tất!");
+    };
+  }catch{
+    showPopup("Không thể truy cập micro.");
+  }
+});
+
+document.getElementById("stopBtn").addEventListener("click",()=>{
+  if(mediaRecorder&&mediaRecorder.state==="recording") mediaRecorder.stop();
+  document.getElementById("recordBtn").disabled=false;
+  document.getElementById("stopBtn").disabled=true;
+});
+
+document.getElementById("fileInput").addEventListener("change",e=>{
+  const f=e.target.files[0];
+  if(f){
+    audioBlob=f;
+    const a=document.getElementById("audioPreview");
+    a.src=URL.createObjectURL(f);
+    a.style.display="block";
+    showPopup("📁 File âm thanh đã được tải lên!");
+  }
+});
+
+document.getElementById("startBtn").addEventListener("click",async()=>{
+  if(!audioBlob) return showPopup("⚠️ Chưa có file âm thanh!");
+  
+  const formData = new FormData();
+  formData.append('audio', audioBlob);
+  
+  showPopup("🎵 Đang trích xuất giai điệu...");
+  
+  try {
+    const response = await fetch('/api/vocal-to-notes', {
+      method: 'POST',
+      body: formData
+    });
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      showPopup(`✅ Đã trích xuất ${result.notes.length} nốt nhạc!`);
+      // Hiển thị kết quả
+      displayNotes(result.notes);
+    } else {
+      showPopup(`❌ Lỗi: ${result.error}`);
+    }
+  } catch (error) {
+    showPopup(`❌ Lỗi kết nối: ${error.message}`);
+  }
+});
+
+function displayNotes(notes) {
+  // Tạo bảng hiển thị nốt nhạc
+  const table = document.createElement('table');
+  table.innerHTML = `
+    <tr>
+      <th>Thời gian (s)</th>
+      <th>Nốt MIDI</th>
+      <th>Tần số (Hz)</th>
+      <th>Độ tin cậy</th>
+    </tr>
+  `;
+  
+  notes.slice(0, 10).forEach(note => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${note.time.toFixed(2)}</td>
+      <td>${note.note}</td>
+      <td>${note.frequency.toFixed(2)}</td>
+      <td>${note.confidence.toFixed(3)}</td>
+    `;
+    table.appendChild(row);
+  });
+  
+  if (notes.length > 10) {
+    const row = document.createElement('tr');
+    row.innerHTML = `<td colspan="4">... và ${notes.length - 10} nốt khác</td>`;
+    table.appendChild(row);
+  }
+  
+  // Thêm bảng vào trang
+  const existingTable = document.querySelector('.notes-table');
+  if (existingTable) existingTable.remove();
+  
+  table.className = 'notes-table';
+  table.style.cssText = 'margin-top: 20px; width: 100%; border-collapse: collapse; border: 1px solid #ddd;';
+  table.querySelectorAll('th, td').forEach(cell => {
+    cell.style.cssText = 'padding: 8px; border: 1px solid #ddd; text-align: left;';
+  });
+  
+  document.querySelector('.function-page').appendChild(table);
+}
+
+// --- SỬA PHẦN LƯU VÀ TẢI VỀ ---
+document.getElementById("saveBtn").addEventListener("click",()=>{
+  if(!user) return showPopup("🔒 Vui lòng đăng nhập hoặc đăng ký để lưu file.");
+  if(!audioBlob) return showPopup("⚠️ Chưa có file âm thanh!");
+  // Ở đây chỉ giả lập việc “lưu lên hệ thống”, KHÔNG tải file
+  showPopup("💾 File đã được lưu thành công (demo)!");
+});
+
+document.getElementById("downloadBtn").addEventListener("click",()=>{
+  if(!user) return showPopup("🔒 Vui lòng đăng nhập hoặc đăng ký để tải file.");
+  if(!audioBlob) return showPopup("⚠️ Chưa có file âm thanh!");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(audioBlob);
+  a.download="melody_output.wav";
+  a.click();
+  showPopup("✅ File đã được tải về!");
+});
+</script>
+{% endblock %}

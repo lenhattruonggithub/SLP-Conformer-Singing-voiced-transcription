@@ -1,0 +1,1611 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="function-page" id="audioCutterPage">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:10px">
+    <h2 style="margin-bottom:0"><i class="fas fa-cut" style="color:#22c55e"></i> Cut & Merge Audio: Online Editing Tool</h2>
+    <button id="helpBtn" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:8px 16px;font-size:14px">
+      <i class="fas fa-question-circle"></i> Help
+    </button>
+  </div>
+
+  <!-- Tab Navigation -->
+  <div style="display:flex;gap:8px;margin-bottom:20px;border-bottom:2px solid #333">
+    <button id="tabCut" class="tab-btn active" style="padding:12px 24px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600"><i class="fas fa-scissors"></i> Cut</button>
+    <button id="tabMerge" class="tab-btn" style="padding:12px 24px;background:#1a1a1a;color:#9ca3af;border:none;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600"><i class="fas fa-link"></i> Merge</button>
+  </div>
+
+  <!-- CUT INTERFACE -->
+  <div id="cutInterface">
+    <!-- Upload / pick file -->
+    <div class="upload-section" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px">
+      <label for="fileInput" style="flex:1;min-width:200px;padding:12px;border:2px dashed #8b5cf6;border-radius:8px;background:#1a1a1a;text-align:center;cursor:pointer;transition:all 0.2s;color:#9ca3af">
+        <i class="fas fa-upload"></i> Choose audio file
+        <input type="file" id="fileInput" accept="audio/*" style="display:none" />
+      </label>
+      <button class="record-btn" id="recordBtn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">🎙️ Mic</button>
+      <button class="stop-btn" id="stopBtn" disabled>⏹️ Stop</button>
+      <div id="fileStatus" style="color:#22c55e;font-size:14px;display:none"></div>
+      <audio id="audioPreview" controls style="display:none"></audio>
+    </div>
+
+  <!-- Waveform timeline -->
+  <div id="waveWrapper" style="background:#0f0f0f;border:1px solid #333;border-radius:10px;padding:18px">
+    <div id="waveform" style="height:140px"></div>
+    <div id="timeline" style="height:24px;margin-top:8px"></div>
+  </div>
+
+  <!-- Playback controls -->
+  <div style="display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap">
+    <button id="playPause" class="action-btn"><i class="fas fa-play"></i> Play</button>
+    <button id="replay" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)"><i class="fas fa-rotate-right"></i> Replay</button>
+    <div id="timeDisplay" style="margin-left:auto;color:#9ca3af">0:00.0 / 0:00.0</div>
+  </div>
+
+  <!-- Time inputs + actions -->
+  <div class="controls-section" style="background:#1a1a1a;border-color:#333;color:#ddd;margin-top:16px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;align-items:end">
+      <div>
+        <label>Start</label>
+        <div style="display:flex;gap:8px">
+          <input id="startMin" type="number" min="0" value="0" placeholder="min" />
+          <input id="startSec" type="number" min="0" max="59" value="0" placeholder="sec" />
+          <input id="startMs" type="number" min="0" max="999" value="0" placeholder="ms" />
+        </div>
+      </div>
+      <div>
+        <label>End</label>
+        <div style="display:flex;gap:8px">
+          <input id="endMin" type="number" min="0" value="0" placeholder="min" />
+          <input id="endSec" type="number" min="0" max="59" value="0" placeholder="sec" />
+          <input id="endMs" type="number" min="0" max="999" value="0" placeholder="ms" />
+        </div>
+      </div>
+      <div>
+        <label>Mode</label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button id="btnTrim" class="action-btn"><i class="fas fa-scissors"></i> Cut</button>
+          <button id="btnCutOut" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)"><i class="fas fa-cut"></i> Cut Out</button>
+        </div>
+      </div>
+      <div>
+        <label>Output format</label>
+        <select id="formatSelect">
+          <option value="mp3">MP3</option>
+          <option value="m4a">M4A</option>
+          <option value="wav">WAV</option>
+        </select>
+        <div class="button-group" style="justify-content:flex-start;margin:10px 0 0">
+          {% if session.get('user') %}
+          <button id="btnSave" class="action-btn"><i class="fas fa-download"></i> Save</button>
+          {% else %}
+          <button id="btnSave" class="action-btn" disabled style="opacity:0.5;cursor:not-allowed" title="Please login to save files"><i class="fas fa-download"></i> Save</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <div id="resultBox" style="display:none;margin-top:16px;padding:18px;border:1px solid #2e2e2e;border-radius:12px;background:#1b1b1b;box-shadow:0 6px 20px rgba(0,0,0,0.35)">
+      <div style="color:#22c55e;font-weight:700;margin-bottom:8px" id="resultMsg">Complete!</div>
+      <div id="resultWave" style="height:110px;border-radius:8px;background:#0f0f0f;border:1px solid #2e2e2e"></div>
+      <div style="display:flex;align-items:center;gap:10px;margin:8px 0">
+        <button id="previewPlay" class="action-btn" style="padding:8px 14px"><i class="fas fa-play"></i></button>
+        <span id="previewTime" style="color:#cbd5e1;font-size:12px">0:00 / 0:00</span>
+      </div>
+      <audio id="resultAudio" style="display:none"></audio>
+      <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+        <button id="useAsInputBtn" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)"><i class="fas fa-arrow-right"></i> Use as next input</button>
+        <button id="transferToMergeBtn" class="action-btn" style="background:linear-gradient(135deg,#22c55e,#16a34a)"><i class="fas fa-exchange-alt"></i> Transfer to Merge</button>
+        <button id="goBackOneStepBtn" class="action-btn" style="background:linear-gradient(135deg,#ef4444,#dc2626);display:none"><i class="fas fa-step-backward"></i> Go back one step</button>
+        {% if session.get('user') %}
+        <a id="downloadLink" class="action-btn" style="display:inline-block" href="#" download><i class="fas fa-file-arrow-down"></i> Download</a>
+        {% else %}
+        <a id="downloadLink" class="action-btn" style="display:inline-block;opacity:0.5;cursor:not-allowed;pointer-events:none" href="#" title="Please login to download files"><i class="fas fa-file-arrow-down"></i> Download</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- MERGE INTERFACE -->
+  <div id="mergeInterface" style="display:none">
+    <div class="upload-section" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px">
+      <label for="mergeFileInput" style="flex:1;min-width:200px;padding:12px;border:2px dashed #8b5cf6;border-radius:8px;background:#1a1a1a;text-align:center;cursor:pointer;transition:all 0.2s;color:#9ca3af">
+        <i class="fas fa-upload"></i> Choose audio files (multiple)
+        <input type="file" id="mergeFileInput" accept="audio/*" multiple style="display:none" />
+      </label>
+      <div id="mergeFileStatus" style="color:#22c55e;font-size:14px;display:none"></div>
+      <div style="flex-basis:100%;color:#9ca3af;font-size:14px;margin-top:8px">💡 Select multiple files at once to merge</div>
+    </div>
+
+    <div id="fileList" style="background:#1a1a1a;border:1px solid #333;border-radius:10px;padding:16px;margin-bottom:16px;min-height:100px">
+      <div style="color:#9ca3af;text-align:center;padding:20px" id="emptyMsg">No files selected</div>
+      <div id="fileItems" style="display:none;display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+
+    <div class="controls-section" style="background:#1a1a1a;border-color:#333;color:#ddd;margin-top:16px">
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <div>
+          <label>Output format</label>
+          <select id="mergeFormatSelect" style="background:#111;border:1px solid #2b2b2b;color:#e8e8e8;border-radius:8px;padding:8px 12px;width:120px">
+            <option value="mp3">MP3</option>
+            <option value="m4a">M4A</option>
+            <option value="wav">WAV</option>
+          </select>
+        </div>
+        <div class="button-group" style="margin-top:24px">
+          <button id="btnMerge" class="action-btn" style="background:linear-gradient(135deg,#22c55e,#16a34a)"><i class="fas fa-link"></i> Merge Audio</button>
+          {% if session.get('user') %}
+          <button id="btnSaveMerge" class="action-btn"><i class="fas fa-download"></i> Save</button>
+          {% else %}
+          <button id="btnSaveMerge" class="action-btn" disabled style="opacity:0.5;cursor:not-allowed" title="Please login to save files"><i class="fas fa-download"></i> Save</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div id="mergeResultBox" style="display:none;margin-top:16px;padding:18px;border:1px solid #2e2e2e;border-radius:12px;background:#1b1b1b;box-shadow:0 6px 20px rgba(0,0,0,0.35)">
+      <div style="color:#22c55e;font-weight:700;margin-bottom:8px" id="mergeResultMsg">Audio merged successfully!</div>
+      <div id="mergeResultWave" style="height:110px;border-radius:8px;background:#0f0f0f;border:1px solid #2e2e2e"></div>
+      <div style="display:flex;align-items:center;gap:10px;margin:8px 0">
+        <button id="mergePreviewPlay" class="action-btn" style="padding:8px 14px"><i class="fas fa-play"></i></button>
+        <span id="mergePreviewTime" style="color:#cbd5e1;font-size:12px">0:00 / 0:00</span>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+        <button id="useAsInputMergeBtn" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)"><i class="fas fa-arrow-right"></i> Use as next input</button>
+        <button id="transferToCutBtn" class="action-btn" style="background:linear-gradient(135deg,#22c55e,#16a34a)"><i class="fas fa-exchange-alt"></i> Transfer to Cut</button>
+        <button id="goBackOneStepMergeBtn" class="action-btn" style="background:linear-gradient(135deg,#ef4444,#dc2626);display:none"><i class="fas fa-step-backward"></i> Go back one step</button>
+        {% if session.get('user') %}
+        <a id="mergeDownloadLink" class="action-btn" style="display:inline-block" href="#" download><i class="fas fa-file-arrow-down"></i> Download</a>
+        {% else %}
+        <a id="mergeDownloadLink" class="action-btn" style="display:inline-block;opacity:0.5;cursor:not-allowed;pointer-events:none" href="#" title="Please login to download files"><i class="fas fa-file-arrow-down"></i> Download</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Help Modal -->
+<div id="helpModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:10000;overflow-y:auto;padding:40px 20px">
+  <div style="max-width:900px;margin:0 auto;background:#1a1a1a;border-radius:16px;padding:30px;border:1px solid #333;position:relative">
+    <button id="closeHelp" style="position:absolute;top:15px;right:15px;background:#ef4444;color:#fff;border:none;border-radius:8px;width:36px;height:36px;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center">&times;</button>
+    <h2 style="color:#22c55e;margin-bottom:20px;padding-right:40px">📖 Help Guide: Audio Editor</h2>
+    <div id="helpContent" style="color:#e8e8e8;line-height:1.8">
+      <p style="color:#9ca3af;margin-bottom:20px">Loading guide...</p>
+    </div>
+  </div>
+</div>
+
+<!-- Wavesurfer CDN -->
+<script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+<script src="https://unpkg.com/wavesurfer.js@7/dist/plugins/regions.min.js"></script>
+<script src="https://unpkg.com/wavesurfer.js@7/dist/plugins/timeline.min.js"></script>
+<!-- FFmpeg.wasm (fallback processing in browser if backend unavailable) -->
+<script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.7/dist/ffmpeg.min.js"></script>
+
+<style>
+  /* Inputs re-colored to match theme */
+  .controls-section input, .controls-section select {
+    background: #111 !important; border-color: #333 !important; color: #e8e8e8 !important;
+  }
+  .controls-section input:focus, .controls-section select:focus { box-shadow: 0 0 0 3px rgba(139,92,246,0.25) !important; border-color: #8b5cf6 !important; }
+  /* Audio element progress (webkit) */
+  /* Hide native audio styling since we use wavesurfer */
+  #resultAudio { display:none !important; }
+</style>
+
+<style>
+  /* Force bigger, visible region handles across plugin variants */
+  .wavesurfer-region-handle,
+  .ws-region-handle,
+  .ws-handle-start,
+  .ws-handle-end {
+    width: 12px !important;
+    background: #60a5fa !important;
+    opacity: 1 !important;
+  }
+  .wavesurfer-region {
+    border-left: 2px solid #60a5fa;
+    border-right: 2px solid #60a5fa;
+  }
+</style>
+
+<script>
+(() => {
+  const user = "{{ session.get('user') or '' }}";
+  const isLoggedIn = {{ 'true' if session.get('user') else 'false' }};
+  
+  // Helper function to check auth and redirect
+  function requireAuth(callback) {
+    if (!isLoggedIn) {
+      const currentUrl = window.location.href;
+      sessionStorage.setItem('return_url', currentUrl);
+      sessionStorage.setItem('pending_action', JSON.stringify(callback));
+      
+      // Save output data if exists (for restore after login)
+      // Cut interface
+      if (resultBox && resultBox.style.display !== 'none' && lastResult) {
+        sessionStorage.setItem('cut_output_data', JSON.stringify({
+          type: 'cut',
+          result: lastResult,
+          message: resultMsg ? resultMsg.textContent : 'Complete!'
+        }));
+      }
+      // Merge interface
+      const mergeResultBox = document.getElementById('mergeResultBox');
+      const mergeResultMsg = document.getElementById('mergeResultMsg');
+      if (mergeResultBox && mergeResultBox.style.display !== 'none' && mergeLastResult) {
+        sessionStorage.setItem('cut_output_data', JSON.stringify({
+          type: 'merge',
+          result: mergeLastResult,
+          message: mergeResultMsg ? mergeResultMsg.textContent : 'Complete!'
+        }));
+      }
+      
+      alert('⚠️ Please login to perform this action!');
+      window.location.href = `{{ url_for('login') }}?next=${encodeURIComponent(currentUrl)}`;
+      return false;
+    }
+    return true;
+  }
+  
+  // Restore output after login
+  function restoreOutputIfExists() {
+    const outputDataStr = sessionStorage.getItem('cut_output_data');
+    if (outputDataStr) {
+      try {
+        const outputData = JSON.parse(outputDataStr);
+        if (outputData.type === 'cut' && outputData.result) {
+          lastResult = outputData.result;
+          resultBox.style.display = 'block';
+          if (resultMsg) resultMsg.textContent = outputData.message || 'Complete!';
+          if (downloadLink) {
+            downloadLink.dataset.downloadUrl = outputData.result.download_url;
+            downloadLink.setAttribute('download', outputData.result.filename);
+          }
+          // Load waveform
+          if (window.previewWs) { window.previewWs.destroy(); }
+          window.previewWs = WaveSurfer.create({
+            container: '#resultWave',
+            height: 110,
+            waveColor: '#ffffff',
+            progressColor: '#e5e7eb',
+            cursorColor: '#8b5cf6',
+            barWidth: 2,
+            barGap: 1,
+            responsive: true
+          });
+          window.previewWs.load(outputData.result.preview_url || outputData.result.download_url);
+          const btn = document.getElementById('previewPlay');
+          const time = document.getElementById('previewTime');
+          const fmt = (t) => {
+            const m = Math.floor(t / 60);
+            const s = Math.floor(t % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+          };
+          if (btn) {
+            btn.onclick = () => {
+              window.previewWs.isPlaying() 
+                ? (window.previewWs.pause(), btn.innerHTML = '<i class="fas fa-play"></i>')
+                : (window.previewWs.play(), btn.innerHTML = '<i class="fas fa-pause"></i>');
+            };
+          }
+          if (time && window.previewWs) {
+            window.previewWs.on('timeupdate', (t) => {
+              time.textContent = `${fmt(t)} / ${fmt(window.previewWs.getDuration() || 0)}`;
+            });
+          }
+          sessionStorage.removeItem('cut_output_data');
+        } else if (outputData.type === 'merge' && outputData.result) {
+          mergeLastResult = outputData.result;
+          const mergeResultBox = document.getElementById('mergeResultBox');
+          const mergeResultMsg = document.getElementById('mergeResultMsg');
+          const mergeDownloadLink = document.getElementById('mergeDownloadLink');
+          if (mergeResultBox && mergeResultMsg && mergeDownloadLink) {
+            mergeResultBox.style.display = 'block';
+            mergeResultMsg.textContent = outputData.message || 'Complete!';
+            mergeDownloadLink.dataset.downloadUrl = outputData.result.download_url;
+            mergeDownloadLink.setAttribute('download', outputData.result.filename);
+            // Load waveform for merge
+            if (window.mergePreviewWs) { window.mergePreviewWs.destroy(); }
+            window.mergePreviewWs = WaveSurfer.create({
+              container: '#mergeResultWave',
+              height: 110,
+              waveColor: '#ffffff',
+              progressColor: '#e5e7eb',
+              cursorColor: '#8b5cf6',
+              barWidth: 2,
+              barGap: 1,
+              responsive: true
+            });
+            window.mergePreviewWs.load(outputData.result.preview_url || outputData.result.download_url);
+            const btn = document.getElementById('mergePreviewPlay');
+            const time = document.getElementById('mergePreviewTime');
+            const fmt = (t) => {
+              const m = Math.floor(t / 60);
+              const s = Math.floor(t % 60).toString().padStart(2, '0');
+              return `${m}:${s}`;
+            };
+            if (btn) {
+              btn.onclick = () => {
+                window.mergePreviewWs.isPlaying()
+                  ? (window.mergePreviewWs.pause(), btn.innerHTML = '<i class="fas fa-play"></i>')
+                  : (window.mergePreviewWs.play(), btn.innerHTML = '<i class="fas fa-pause"></i>');
+              };
+            }
+            if (time && window.mergePreviewWs) {
+              window.mergePreviewWs.on('timeupdate', (t) => {
+                time.textContent = `${fmt(t)} / ${fmt(window.mergePreviewWs.getDuration() || 0)}`;
+              });
+            }
+            sessionStorage.removeItem('cut_output_data');
+          }
+        }
+      } catch(e) {
+        console.error('Error restoring output:', e);
+      }
+    }
+  }
+  
+  const fileInput = document.getElementById('fileInput');
+  const recordBtn = document.getElementById('recordBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const audioPreview = document.getElementById('audioPreview');
+  const playPause = document.getElementById('playPause');
+  const replay = document.getElementById('replay');
+  const timeDisplay = document.getElementById('timeDisplay');
+  const btnTrim = document.getElementById('btnTrim');
+  const btnCutOut = document.getElementById('btnCutOut');
+  const btnSave = document.getElementById('btnSave');
+  const formatSelect = document.getElementById('formatSelect');
+  const resultBox = document.getElementById('resultBox');
+  const resultMsg = document.getElementById('resultMsg');
+  const downloadLink = document.getElementById('downloadLink');
+  const mergeDownloadLink = document.getElementById('mergeDownloadLink');
+  
+  // Download links require auth (same as save)
+  // But preview/playback works without auth
+  downloadLink.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const downloadUrl = downloadLink.dataset.downloadUrl || downloadLink.href;
+    const filename = downloadLink.getAttribute('download') || 'cut_output.mp3';
+    
+    if (!downloadUrl || downloadUrl === '#') {
+      alert('No output file available');
+      return;
+    }
+    
+    if (!requireAuth({action: 'download', url: downloadUrl})) {
+      return;
+    }
+    
+    try {
+      // Use fetch to download file and handle errors properly
+      const response = await fetch(downloadUrl);
+      
+      if (!response.ok) {
+        if (response.status === 401) {
+          const data = await response.json();
+          if (data.login_required) {
+            alert('⚠️ Please login to download files!');
+            requireAuth({ action: 'download', url: downloadUrl });
+            return;
+          }
+        }
+        throw new Error(`Download failed: ${response.statusText}`);
+      }
+      
+      // Get the blob data
+      const blob = await response.blob();
+      
+      // Verify it's actually audio, not HTML
+      const blobStart = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+      // Check for HTML markers: '<', '<!', '<!D', '<!d', '<h', '<H'
+      if (blobStart[0] === 0x3C || (blobStart[0] === 0x3C && blobStart[1] === 0x21) || 
+          (blobStart[0] === 0x3C && (blobStart[1] === 0x68 || blobStart[1] === 0x48))) {
+        throw new Error('Server returned HTML instead of audio file. Please try again.');
+      }
+      
+      // Create download link with blob URL
+      const blobUrl = URL.createObjectURL(blob);
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.href = blobUrl;
+      downloadAnchor.download = filename;
+      downloadAnchor.style.display = 'none';
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      document.body.removeChild(downloadAnchor);
+      
+      // Clean up blob URL
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+    } catch (error) {
+      console.error('Download error:', error);
+      alert('Error downloading file: ' + error.message);
+    }
+  });
+  
+  mergeDownloadLink.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const downloadUrl = mergeDownloadLink.dataset.downloadUrl || mergeDownloadLink.href;
+    const filename = mergeDownloadLink.getAttribute('download') || 'merged_output.mp3';
+    
+    if (!downloadUrl || downloadUrl === '#') {
+      alert('No output file available');
+      return;
+    }
+    
+    if (!requireAuth({action: 'download', url: downloadUrl})) {
+      return;
+    }
+    
+    try {
+      // Use fetch to download file and handle errors properly
+      const response = await fetch(downloadUrl);
+      
+      if (!response.ok) {
+        if (response.status === 401) {
+          const data = await response.json();
+          if (data.login_required) {
+            alert('⚠️ Please login to download files!');
+            requireAuth({ action: 'download', url: downloadUrl });
+            return;
+          }
+        }
+        throw new Error(`Download failed: ${response.statusText}`);
+      }
+      
+      // Get the blob data
+      const blob = await response.blob();
+      
+      // Verify it's actually audio, not HTML
+      const blobStart = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+      // Check for HTML markers: '<', '<!', '<!D', '<!d', '<h', '<H'
+      if (blobStart[0] === 0x3C || (blobStart[0] === 0x3C && blobStart[1] === 0x21) || 
+          (blobStart[0] === 0x3C && (blobStart[1] === 0x68 || blobStart[1] === 0x48))) {
+        throw new Error('Server returned HTML instead of audio file. Please try again.');
+      }
+      
+      // Create download link with blob URL
+      const blobUrl = URL.createObjectURL(blob);
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.href = blobUrl;
+      downloadAnchor.download = filename;
+      downloadAnchor.style.display = 'none';
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      document.body.removeChild(downloadAnchor);
+      
+      // Clean up blob URL
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+    } catch (error) {
+      console.error('Download error:', error);
+      alert('Error downloading file: ' + error.message);
+    }
+  });
+  const resultAudio = document.getElementById('resultAudio');
+  let lastResult = null; // {filename, download_url, preview_url}
+  
+  // History system for undo/redo
+  const cutHistory = [];
+  let cutHistoryIndex = -1;
+  const mergeHistory = [];
+  let mergeHistoryIndex = -1;
+
+  const inputs = {
+    startMin: document.getElementById('startMin'),
+    startSec: document.getElementById('startSec'),
+    startMs: document.getElementById('startMs'),
+    endMin: document.getElementById('endMin'),
+    endSec: document.getElementById('endSec'),
+    endMs: document.getElementById('endMs')
+  };
+
+  let currentFile = null;
+  let currentAction = 'cut'; // 'cut' = keep selection; 'trim' = cut out
+  let mediaRecorder=null; let audioChunks=[];
+
+  const wavesurfer = WaveSurfer.create({
+    container: '#waveform',
+    waveColor: '#0ea5e9',
+    progressColor: '#22c55e',
+    cursorColor: '#8b5cf6',
+    backend: 'WebAudio',
+    height: 140,
+    barWidth: 2,
+    barGap: 1,
+    responsive: true,
+    fillParent: true,
+  });
+
+  const timeline = wavesurfer.registerPlugin(
+    (window.TimelinePlugin || (window.WaveSurfer && WaveSurfer.Timeline)).create({ container: '#timeline', notchPercentHeight: 60, primaryLabelInterval: 5 })
+  );
+  const regions = wavesurfer.registerPlugin(
+    (window.RegionsPlugin || (window.WaveSurfer && WaveSurfer.Regions)).create({
+      dragSelection: true,
+      slop: 5
+    })
+  );
+
+  function secondsToFields(sec) {
+    if (!Number.isFinite(sec)) return [0,0,0];
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    const ms = Math.round((sec - Math.floor(sec)) * 1000);
+    return [m, s, ms];
+  }
+
+  function fieldsToSeconds(m, s, ms) {
+    return Math.max(0, (Number(m)||0) * 60 + (Number(s)||0) + (Number(ms)||0)/1000);
+  }
+
+  function setInputsFromRegion(start, end) {
+    const [sm, ss, sms] = secondsToFields(start);
+    const [em, es, ems] = secondsToFields(end);
+    inputs.startMin.value = sm; inputs.startSec.value = ss; inputs.startMs.value = sms;
+    inputs.endMin.value = em; inputs.endSec.value = es; inputs.endMs.value = ems;
+  }
+
+  function getRangeFromInputs() {
+    const s = fieldsToSeconds(inputs.startMin.value, inputs.startSec.value, inputs.startMs.value);
+    const e = fieldsToSeconds(inputs.endMin.value, inputs.endSec.value, inputs.endMs.value);
+    return { start: s, end: e };
+  }
+
+  function getRegionById(id) {
+    try {
+      if (regions && typeof regions.getRegion === 'function') return regions.getRegion(id);
+      if (regions && typeof regions.getRegions === 'function') {
+        const list = regions.getRegions();
+        return (list || []).find(r => r && r.id === id);
+      }
+    } catch (_) {}
+    return undefined;
+  }
+
+  function ensureRegion() {
+    let region = getRegionById('selection');
+    if (!region) {
+      const dur = wavesurfer.getDuration() || 10;
+      const defaultStart = Math.min(1, Math.max(0, dur * 0.05));
+      const defaultEnd = Math.min(dur, defaultStart + Math.max(2, dur * 0.1));
+      region = regions.addRegion({
+        id: 'selection',
+        start: defaultStart,
+        end: defaultEnd,
+        color: 'rgba(139,92,246,0.25)',
+        drag: true,
+        resize: true,
+        handleStyle: {
+          left: { width: 10, color: '#60a5fa' },
+          right: { width: 10, color: '#60a5fa' }
+        }
+      });
+    }
+    return region;
+  }
+
+  function updateTimeDisplay() {
+    const cur = wavesurfer.getCurrentTime() || 0;
+    const dur = wavesurfer.getDuration() || 0;
+    const fmt = (t)=>{
+      const m = Math.floor(t/60); const s=(t%60).toFixed(1).padStart(4,'0');
+      return `${m}:${s}`;
+    };
+    timeDisplay.textContent = `${fmt(cur)} / ${fmt(dur)}`;
+    requestAnimationFrame(updateTimeDisplay);
+  }
+  updateTimeDisplay();
+
+  // Ensure region exists once audio is decoded
+  wavesurfer.on('ready', () => {
+    const r = ensureRegion();
+    setInputsFromRegion(r.start, r.end);
+  });
+
+  // File load
+  fileInput.addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    const fileStatus = document.getElementById('fileStatus');
+    if (!f) {
+      if (fileStatus) fileStatus.style.display = 'none';
+      return;
+    }
+    currentFile = f;
+    if (fileStatus) {
+      fileStatus.textContent = '✓ ' + f.name + ' (' + (f.size/1024/1024).toFixed(2) + ' MB)';
+      fileStatus.style.display = 'block';
+      fileStatus.style.color = '#22c55e';
+    }
+    resultBox.style.display = 'none';
+    const url = URL.createObjectURL(f);
+    audioPreview.src = url; audioPreview.style.display = 'block';
+    await wavesurfer.load(url);
+    const r = ensureRegion();
+    setInputsFromRegion(r.start, r.end);
+    
+    // Update label text
+    const label = document.querySelector('label[for="fileInput"]');
+    if (label) label.innerHTML = '<i class="fas fa-file-audio"></i> ' + f.name + '<input type="file" id="fileInput" accept="audio/*" style="display:none" />';
+    // Add a fixed thin yellow marker at 0s (visual cue like AudioCutter)
+    try {
+      if (!regions.getRegion('leftFixedMarker')) regions.addRegion({
+        id: 'leftFixedMarker',
+        start: 0,
+        end: 0.001,
+        color: 'rgba(234,179,8,0.9)', // amber/yellow
+        drag: false,
+        resize: false
+      });
+    } catch (err) {}
+  });
+
+  // Mic recording
+  recordBtn.addEventListener('click', async ()=>{
+    // Check browser support
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('Your browser does not support recording. Please use Chrome, Firefox, or Edge.');
+      return;
+    }
+    
+    // Check MediaRecorder support
+    if (!window.MediaRecorder) {
+        alert('Browser does not support MediaRecorder. Please update your browser.');
+      return;
+    }
+
+    try {
+      // Stop previous stream if exists
+      if (mediaRecorder && mediaRecorder.stream) {
+        mediaRecorder.stream.getTracks().forEach(track => track.stop());
+      }
+
+      // Check microphone permission state first
+      let permissionStatus = 'prompt';
+      if (navigator.permissions && navigator.permissions.query) {
+        try {
+          const result = await navigator.permissions.query({ name: 'microphone' });
+          permissionStatus = result.state;
+          console.log('Microphone permission state:', permissionStatus);
+          
+          // If permission is denied, show helpful message
+          if (result.state === 'denied') {
+            alert('⚠️ Microphone access has been denied.\n\nPlease:\n1. Click the 🔒 (lock) icon in the browser address bar\n2. Select "Allow" for Microphone\n3. Refresh the page and try again');
+            return;
+          }
+        } catch (permErr) {
+          console.log('Permission query not supported, proceeding...');
+        }
+      }
+
+      // Request microphone access (browser will prompt if permission is 'prompt')
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.stream = stream; // Save stream reference for cleanup
+      audioChunks = [];
+      
+      mediaRecorder.start();
+      recordBtn.disabled = true;
+      stopBtn.disabled = false;
+        recordBtn.innerHTML = '🎙️ Recording...';
+      
+      mediaRecorder.ondataavailable = e => {
+        if (e.data.size > 0) {
+          audioChunks.push(e.data);
+        }
+      };
+      
+      mediaRecorder.onstop = async () => {
+        // Stop all tracks to release microphone
+        stream.getTracks().forEach(track => track.stop());
+        
+        if (audioChunks.length === 0) {
+          alert('No audio data was recorded.');
+          recordBtn.disabled = false;
+          stopBtn.disabled = true;
+          recordBtn.innerHTML = '🎙️ Mic';
+          return;
+        }
+        
+        currentFile = new Blob(audioChunks, {type: 'audio/webm'});
+        const url = URL.createObjectURL(currentFile);
+        audioPreview.src = url;
+        audioPreview.style.display = 'block';
+        await wavesurfer.load(url);
+        const r = ensureRegion();
+        setInputsFromRegion(r.start, r.end);
+        
+        recordBtn.innerHTML = '🎙️ Mic';
+        alert('Recording successful!');
+      };
+      
+      mediaRecorder.onerror = (e) => {
+        console.error('MediaRecorder error:', e);
+        alert('Recording error: ' + (e.error?.message || 'Unknown error'));
+        stream.getTracks().forEach(track => track.stop());
+        recordBtn.disabled = false;
+        stopBtn.disabled = true;
+        recordBtn.innerHTML = '🎙️ Mic';
+      };
+      
+    } catch(e) {
+      console.error('Microphone error:', e);
+      let errorMsg = '';
+      let showInstructions = false;
+      
+      if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+        errorMsg = '⚠️ Microphone access has been denied.\n\n';
+        showInstructions = true;
+      } else if (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') {
+        errorMsg = '❌ Microphone not found. Please check your device.';
+      } else if (e.name === 'NotReadableError' || e.name === 'TrackStartError') {
+        errorMsg = '⚠️ Microphone is being used by another application. Please close the other application and try again.';
+      } else {
+        errorMsg = '❌ Error: ' + (e.message || e.name || 'Unknown error');
+      }
+      
+      if (showInstructions) {
+        errorMsg += 'Please follow these steps:\n\n';
+        errorMsg += '1. Click the 🔒 (lock) icon in the browser address bar\n';
+        errorMsg += '2. Find "Microphone" and select "Allow"\n';
+        errorMsg += '3. Refresh the page (F5) and try again\n\n';
+        errorMsg += 'Or go to Browser Settings → Privacy → Site Settings → Microphone';
+      }
+      
+      alert(errorMsg);
+      recordBtn.innerHTML = '🎙️ Mic';
+      recordBtn.disabled = false;
+      stopBtn.disabled = true;
+    }
+  });
+  
+  stopBtn.addEventListener('click', () => {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      mediaRecorder.stop();
+    }
+    // Also stop stream tracks
+    if (mediaRecorder && mediaRecorder.stream) {
+      mediaRecorder.stream.getTracks().forEach(track => track.stop());
+    }
+    recordBtn.disabled = false;
+    stopBtn.disabled = true;
+    recordBtn.innerHTML = '🎙️ Mic';
+  });
+
+  // Region interactions (only track the main selection)
+  regions.on('region-updated', (r) => {
+    if (r.id === 'selection') setInputsFromRegion(r.start, r.end);
+  });
+
+  // Inputs -> region
+  Object.values(inputs).forEach(el => {
+    el.addEventListener('change', () => {
+      const r = ensureRegion();
+      const { start, end } = getRangeFromInputs();
+      r.setOptions({ start: Math.min(start, end), end: Math.max(start, end) });
+      wavesurfer.seekTo((r.start || 0) / (wavesurfer.getDuration() || 1));
+    });
+  });
+
+  // Controls
+  playPause.addEventListener('click', () => {
+    wavesurfer.playPause();
+    playPause.innerHTML = wavesurfer.isPlaying() ? '<i class="fas fa-pause"></i> Pause' : '<i class="fas fa-play"></i> Play';
+  });
+  replay.addEventListener('click', () => { wavesurfer.stop(); wavesurfer.play(); });
+  
+
+  // Action buttons -> process immediately and preview
+  btnTrim.addEventListener('click', async () => { currentAction = 'cut'; btnTrim.classList.add('active'); btnCutOut.classList.remove('active'); await processAndPreview('cut'); });
+  btnCutOut.addEventListener('click', async () => { currentAction = 'trim'; btnCutOut.classList.add('active'); btnTrim.classList.remove('active'); await processAndPreview('trim'); });
+
+  async function saveEdit() {
+    if (!currentFile) {
+      alert('Please upload an audio file first.');
+      return;
+    }
+    const r = ensureRegion();
+    const form = new FormData();
+    form.append('audio', currentFile);
+    form.append('start_time', String(r.start || 0));
+    form.append('end_time', String(r.end || 0));
+    form.append('action', currentAction);
+    form.append('format', formatSelect.value);
+
+    btnSave.disabled = true; btnSave.textContent = 'Processing...';
+    const res = await fetch(`{{ url_for('audio_editor') }}` , { method: 'POST', body: form });
+    let data;
+    try { data = await res.json(); } catch (e) { data = { success: false, error: 'Server error' }; }
+    if (!res.ok || !data.success) {
+      // Fallback: process in browser using FFmpeg.wasm
+      try {
+        const out = await processWithFFmpegWasm(currentFile, r.start || 0, r.end || 0, currentAction, formatSelect.value);
+        if (out && out.url) {
+          resultBox.style.display = 'block';
+          resultMsg.textContent = 'Processed using FFmpeg (browser)';
+          resultAudio.src = out.url;
+          resultAudio.load();
+          downloadLink.href = out.url;
+          downloadLink.setAttribute('download', out.filename);
+          btnSave.disabled = false; btnSave.textContent = 'Save';
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      alert(data?.error || 'Processing failed');
+      btnSave.disabled = false; btnSave.textContent = 'Save';
+      return;
+    }
+    resultBox.style.display = 'block';
+    resultMsg.textContent = data.message || 'Complete!';
+    // Store download_url for download button (requires auth)
+    downloadLink.dataset.downloadUrl = data.download_url;
+    downloadLink.setAttribute('download', data.filename);
+    // Use preview_url for audio playback (no auth required) - allows review
+    if (data.preview_url) {
+      resultAudio.src = data.preview_url;
+      resultAudio.load();
+      // Use preview_url for waveform too
+      window.previewWs.load(data.preview_url);
+    } else {
+      // Fallback to download_url if no preview_url
+      resultAudio.src = data.download_url;
+      resultAudio.load();
+      window.previewWs.load(data.download_url);
+    }
+    lastResult = { filename: data.filename, download_url: data.download_url, preview_url: data.preview_url || data.download_url };
+    btnSave.disabled = false; btnSave.textContent = 'Lưu';
+  }
+
+  // Save button: if đã có kết quả, chỉ lưu vào Saved Files; nếu chưa, xử lý trước rồi lưu
+  btnSave.addEventListener('click', async () => {
+    if (!currentFile) { alert('Vui lòng tải file trước.'); return; }
+    if (!lastResult) {
+      await processAndPreview(currentAction);
+      if (!lastResult) return;
+    }
+    
+    // Check auth before saving
+    if (!requireAuth({action: 'save', filename: lastResult.filename, feature: 'Audio Editor'})) {
+      return;
+    }
+    
+    // Save current URL to sessionStorage so we can return here after saving
+    sessionStorage.setItem('return_url', window.location.href);
+    
+    try {
+      const body = new URLSearchParams({ filename: lastResult.filename, feature: 'Audio Editor' });
+      const res = await fetch(`{{ url_for('save_file') }}`, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body });
+      const contentType = res.headers.get('Content-Type') || '';
+      let result = {};
+      if (contentType.includes('application/json')) {
+        result = await res.json();
+      }
+      if (!res.ok || result.success === false) {
+        alert('❌ Error: ' + (result.error || 'Unable to save file.'));
+      } else {
+        resultMsg.textContent = result.message || 'Saved to Saved Files';
+      }
+    } catch (e) {}
+  });
+
+  // ==== FFmpeg.wasm fallback ====
+  async function processWithFFmpegWasm(file, start, end, action, fmt) {
+    const { createFFmpeg, fetchFile } = FFmpeg;
+    const ffmpeg = createFFmpeg({
+      log: false,
+      corePath: 'https://unpkg.com/@ffmpeg/core@0.12.7/dist/ffmpeg-core.js'
+    });
+    if (!ffmpeg.isLoaded()) {
+      await ffmpeg.load();
+    }
+    const inName = 'input';
+    const extIn = (file.name.split('.').pop() || 'mp3');
+    const inputName = `${inName}.${extIn}`;
+    ffmpeg.FS('writeFile', inputName, await fetchFile(file));
+
+    const outExt = fmt === 'm4a' ? 'm4a' : (fmt === 'wav' ? 'wav' : 'mp3');
+    const outputName = `edited_${action}.${outExt}`;
+
+    const ss = Math.max(0, Number(start) || 0);
+    const to = Math.max(ss, Number(end) || 0);
+
+    if (to <= ss) throw new Error('Khoảng thời gian không hợp lệ');
+
+    if (action === 'cut') {
+      // Keep selection only
+      await ffmpeg.run('-ss', String(ss), '-to', String(to), '-i', inputName, '-c', 'copy', outputName);
+    } else {
+      // Trim: remove selection → concat left+right
+      const left = 'left_part.' + outExt;
+      const right = 'right_part.' + outExt;
+      await ffmpeg.run('-to', String(ss), '-i', inputName, '-c', 'copy', left);
+      await ffmpeg.run('-ss', String(to), '-i', inputName, '-c', 'copy', right);
+      const list = 'parts.txt';
+      const listContent = `file ${left}\nfile ${right}`;
+      ffmpeg.FS('writeFile', list, new TextEncoder().encode(listContent));
+      await ffmpeg.run('-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', outputName);
+    }
+
+    const dataOut = ffmpeg.FS('readFile', outputName);
+    const blob = new Blob([dataOut.buffer], { type: outExt === 'wav' ? 'audio/wav' : (outExt === 'm4a' ? 'audio/mp4' : 'audio/mpeg') });
+    const url = URL.createObjectURL(blob);
+    return { url, filename: outputName };
+  }
+
+  // Unified process+preview using backend first, fallback to wasm
+  async function processAndPreview(action) {
+    const r = ensureRegion();
+    const form = new FormData();
+    form.append('audio', currentFile);
+    form.append('start_time', String(r.start || 0));
+    form.append('end_time', String(r.end || 0));
+    form.append('action', action);
+    form.append('format', formatSelect.value);
+    try {
+      const res = await fetch(`{{ url_for('audio_editor') }}`, { method: 'POST', body: form });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        resultBox.style.display = 'block';
+        resultMsg.textContent = data.message || 'Complete!';
+        // Store download_url for download button (requires auth)
+        downloadLink.dataset.downloadUrl = data.download_url;
+        downloadLink.setAttribute('download', data.filename);
+        // Use preview_url for audio playback (no auth required) - allows review
+        const previewUrl = data.preview_url || data.download_url;
+        resultAudio.src = previewUrl;
+        resultAudio.load();
+        try {
+          if (window.previewWs) { window.previewWs.destroy(); }
+          window.previewWs = WaveSurfer.create({
+            container: '#resultWave',
+            height: 110,
+            waveColor: '#ffffff',
+            progressColor: '#e5e7eb',
+            cursorColor: '#8b5cf6',
+            barWidth: 2,
+            barGap: 1,
+            responsive: true
+          });
+          // Use preview_url for waveform (no auth required)
+          window.previewWs.load(previewUrl);
+          const btn = document.getElementById('previewPlay');
+          const time = document.getElementById('previewTime');
+          const fmt = (t)=>{const m=Math.floor(t/60);const s=Math.floor(t%60).toString().padStart(2,'0');return `${m}:${s}`};
+          btn.onclick = ()=>{ window.previewWs.isPlaying() ? (window.previewWs.pause(), btn.innerHTML='<i class="fas fa-play"></i>') : (window.previewWs.play(), btn.innerHTML='<i class="fas fa-pause"></i>') };
+          window.previewWs.on('timeupdate', (t)=>{ time.textContent = `${fmt(t)} / ${fmt(window.previewWs.getDuration()||0)}`; });
+        } catch (e) {}
+        lastResult = { filename: data.filename, download_url: data.download_url, preview_url: data.preview_url || data.download_url };
+        // Save output data to sessionStorage for potential restore after login
+        sessionStorage.setItem('cut_output_data', JSON.stringify({
+          type: 'cut',
+          result: lastResult,
+          message: resultMsg ? resultMsg.textContent : 'Complete!'
+        }));
+        // Save to history - save both preview and download URLs
+        cutHistory.splice(cutHistoryIndex + 1);
+        cutHistory.push({ 
+          url: data.preview_url || data.download_url, // Use preview_url for playback (no auth)
+          preview_url: data.preview_url, // Store preview_url separately
+          download_url: data.download_url, // Keep download_url for download button (requires auth)
+          filename: data.filename 
+        });
+        cutHistoryIndex = cutHistory.length - 1;
+        updateGoBackButton();
+        return;
+      }
+      throw new Error(data.error || 'backend failed');
+    } catch (_) {
+      // fallback
+      const out = await processWithFFmpegWasm(currentFile, r.start || 0, r.end || 0, action, formatSelect.value);
+      resultBox.style.display = 'block';
+      resultMsg.textContent = 'Đã xử lý bằng FFmpeg (trình duyệt)';
+      resultAudio.src = out.url; resultAudio.load();
+      try {
+        if (window.previewWs) { window.previewWs.destroy(); }
+        window.previewWs = WaveSurfer.create({ container: '#resultWave', height:110, waveColor:'#ffffff', progressColor:'#e5e7eb', cursorColor:'#8b5cf6', barWidth:2, barGap:1, responsive:true });
+        window.previewWs.load(out.url);
+        const btn = document.getElementById('previewPlay');
+        const time = document.getElementById('previewTime');
+        const fmt = (t)=>{const m=Math.floor(t/60);const s=Math.floor(t%60).toString().padStart(2,'0');return `${m}:${s}`};
+        btn.onclick = ()=>{ window.previewWs.isPlaying() ? (window.previewWs.pause(), btn.innerHTML='<i class="fas fa-play"></i>') : (window.previewWs.play(), btn.innerHTML='<i class="fas fa-pause"></i>') };
+        window.previewWs.on('timeupdate', (t)=>{ time.textContent = `${fmt(t)} / ${fmt(window.previewWs.getDuration()||0)}`; });
+      } catch (e) {}
+      // For FFmpeg.wasm fallback, url is a blob URL (no preview_url)
+      downloadLink.dataset.downloadUrl = out.url;
+      downloadLink.setAttribute('download', out.filename);
+      lastResult = { filename: out.filename, download_url: out.url, preview_url: out.url };
+      // Save to history
+      cutHistory.splice(cutHistoryIndex + 1);
+      cutHistory.push({ url: out.url, download_url: out.url, filename: out.filename });
+      cutHistoryIndex = cutHistory.length - 1;
+      updateUndoRedoButtons();
+    }
+  }
+
+  // Update go back button state
+  function updateGoBackButton() {
+    const goBackBtn = document.getElementById('goBackOneStepBtn');
+    
+    // Show "Go back one step" button if there's at least one previous version
+    if (cutHistory.length > 1 && cutHistoryIndex > 0) {
+      goBackBtn.style.display = 'inline-block';
+    } else {
+      goBackBtn.style.display = 'none';
+    }
+  }
+
+  // Use output as input for next edit
+  document.getElementById('useAsInputBtn').addEventListener('click', async () => {
+    if (!lastResult) return;
+    try {
+      const res = await fetch(lastResult.download_url);
+      const blob = await res.blob();
+      currentFile = blob;
+      const url = URL.createObjectURL(blob);
+      audioPreview.src = url;
+      audioPreview.style.display = 'block';
+      await wavesurfer.load(url);
+      const r = ensureRegion();
+      setInputsFromRegion(r.start, r.end);
+      resultBox.style.display = 'none';
+    } catch (e) {
+      alert('Error loading file: ' + e.message);
+    }
+  });
+
+
+  // Go back one step in cut history
+  document.getElementById('goBackOneStepBtn').addEventListener('click', async () => {
+    if (cutHistory.length > 1 && cutHistoryIndex > 0) {
+      cutHistoryIndex--;
+      const item = cutHistory[cutHistoryIndex];
+      try {
+        // Fetch and load the previous version
+        const res = await fetch(item.url);
+        const blob = await res.blob();
+        
+        // Update preview
+        if (window.previewWs) { window.previewWs.destroy(); }
+        window.previewWs = WaveSurfer.create({
+          container: '#resultWave',
+          height: 110,
+          waveColor: '#ffffff',
+          progressColor: '#e5e7eb',
+          cursorColor: '#8b5cf6',
+          barWidth: 2,
+          barGap: 1,
+          responsive: true
+        });
+        // Use preview_url if available, otherwise use download_url
+        // For history items, url might be download_url, so we need to check
+        // In history, we store the download_url, but for preview we should use preview if available
+        window.previewWs.load(item.url); // item.url is from history, could be preview or download
+        const btn = document.getElementById('previewPlay');
+        const time = document.getElementById('previewTime');
+        const fmt = (t) => {
+          const m = Math.floor(t / 60);
+          const s = Math.floor(t % 60).toString().padStart(2, '0');
+          return `${m}:${s}`;
+        };
+        btn.onclick = () => {
+          window.previewWs.isPlaying() 
+            ? (window.previewWs.pause(), btn.innerHTML = '<i class="fas fa-play"></i>')
+            : (window.previewWs.play(), btn.innerHTML = '<i class="fas fa-pause"></i>');
+        };
+        window.previewWs.on('timeupdate', (t) => {
+          time.textContent = `${fmt(t)} / ${fmt(window.previewWs.getDuration() || 0)}`;
+        });
+        
+        // Update download link - store download_url for download button (requires auth)
+        const downloadUrl = item.download_url || item.url; // Use download_url from history if available
+        downloadLink.dataset.downloadUrl = downloadUrl;
+        downloadLink.setAttribute('download', item.filename);
+        
+        // Update lastResult - preserve both preview and download URLs
+        lastResult = { 
+          filename: item.filename, 
+          download_url: downloadUrl, 
+          preview_url: item.url // item.url is preview_url for playback
+        };
+        
+        // Update buttons
+        updateGoBackButton();
+        
+        alert('Reverted to previous product!');
+      } catch (e) {
+        alert('Error loading file: ' + e.message);
+      }
+    }
+  });
+
+  // Transfer output from Cut to Merge
+  document.getElementById('transferToMergeBtn').addEventListener('click', async () => {
+    if (!lastResult) {
+      alert('No output file available to transfer');
+      return;
+    }
+    
+    try {
+      // Fetch the output file
+      const res = await fetch(lastResult.download_url);
+      const blob = await res.blob();
+      
+      // Create File object with name for display
+      const fileName = lastResult.filename || 'cut_output.mp3';
+      const file = new File([blob], fileName, { type: blob.type || 'audio/mpeg' });
+      mergeFiles.push(file);
+      
+      // Update file input
+      const dt = new DataTransfer();
+      mergeFiles.forEach(f => dt.items.add(f));
+      mergeFileInput.files = dt.files;
+      
+      // Update UI
+      updateFileList();
+      
+      // Switch to Merge tab
+      cutInterface.style.display = 'none';
+      mergeInterface.style.display = 'block';
+      tabMerge.style.background = 'linear-gradient(135deg,#22c55e,#16a34a)';
+      tabMerge.style.color = '#fff';
+      tabCut.style.background = '#1a1a1a';
+      tabCut.style.color = '#9ca3af';
+      
+      // Hide cut result box
+      resultBox.style.display = 'none';
+      
+      alert('File đã được chuyển sang phần Ghép và thêm vào danh sách!');
+    } catch (e) {
+      alert('Error transferring file: ' + e.message);
+    }
+  });
+
+  // Tab switching
+  const tabCut = document.getElementById('tabCut');
+  const tabMerge = document.getElementById('tabMerge');
+  const cutInterface = document.getElementById('cutInterface');
+  const mergeInterface = document.getElementById('mergeInterface');
+
+  tabCut.addEventListener('click', () => {
+    cutInterface.style.display = 'block';
+    mergeInterface.style.display = 'none';
+    tabCut.style.background = 'linear-gradient(135deg,#22c55e,#16a34a)';
+    tabCut.style.color = '#fff';
+    tabMerge.style.background = '#1a1a1a';
+    tabMerge.style.color = '#9ca3af';
+  });
+
+  tabMerge.addEventListener('click', () => {
+    cutInterface.style.display = 'none';
+    mergeInterface.style.display = 'block';
+    tabMerge.style.background = 'linear-gradient(135deg,#22c55e,#16a34a)';
+    tabMerge.style.color = '#fff';
+    tabCut.style.background = '#1a1a1a';
+    tabCut.style.color = '#9ca3af';
+  });
+
+  // Merge functionality
+  const mergeFileInput = document.getElementById('mergeFileInput');
+  const fileList = document.getElementById('fileList');
+  const emptyMsg = document.getElementById('emptyMsg');
+  const fileItems = document.getElementById('fileItems');
+  const btnMerge = document.getElementById('btnMerge');
+  const btnSaveMerge = document.getElementById('btnSaveMerge');
+  const mergeFormatSelect = document.getElementById('mergeFormatSelect');
+  const mergeResultBox = document.getElementById('mergeResultBox');
+  const mergeResultMsg = document.getElementById('mergeResultMsg');
+  // mergeDownloadLink already defined above
+  let mergeFiles = [];
+  let mergeLastResult = null;
+
+  mergeFileInput.addEventListener('change', (e) => {
+    const newFiles = Array.from(e.target.files);
+    const mergeFileStatus = document.getElementById('mergeFileStatus');
+    if (newFiles.length === 0) {
+      if (mergeFileStatus) mergeFileStatus.style.display = 'none';
+      return;
+    }
+    
+    // Thêm các file mới vào danh sách hiện có (tránh trùng lặp)
+    const existingNames = new Set(mergeFiles.map(f => f.name + f.size + f.lastModified));
+    newFiles.forEach(file => {
+      const fileKey = file.name + file.size + file.lastModified;
+      if (!existingNames.has(fileKey)) {
+        mergeFiles.push(file);
+      }
+    });
+    
+    // Cập nhật input để giữ lại tất cả file
+    const dt = new DataTransfer();
+    mergeFiles.forEach(f => dt.items.add(f));
+    mergeFileInput.files = dt.files;
+    
+    // Update mergeFileStatus
+    if (mergeFileStatus && mergeFiles.length > 0) {
+      const totalSize = mergeFiles.reduce((sum, f) => sum + f.size, 0);
+      mergeFileStatus.textContent = '✓ Selected ' + mergeFiles.length + ' file' + (mergeFiles.length > 1 ? 's' : '') + ' (' + (totalSize/1024/1024).toFixed(2) + ' MB)';
+      mergeFileStatus.style.display = 'block';
+      mergeFileStatus.style.color = '#22c55e';
+    }
+    
+    // Cập nhật hiển thị
+    updateFileList();
+  });
+
+  function updateFileList() {
+    if (mergeFiles.length === 0) {
+      emptyMsg.style.display = 'block';
+      fileItems.style.display = 'none';
+      return;
+    }
+    
+    emptyMsg.style.display = 'none';
+    fileItems.style.display = 'flex';
+    fileItems.innerHTML = '';
+
+    mergeFiles.forEach((file, index) => {
+      const item = document.createElement('div');
+      item.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:12px;background:#0f0f0f;border:1px solid #2b2b2b;border-radius:8px';
+      item.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;flex:1">
+          <i class="fas fa-music" style="color:#22c55e;font-size:20px"></i>
+          <div>
+            <div style="color:#e8e8e8;font-weight:500">${file.name}</div>
+            <div style="color:#9ca3af;font-size:12px">${(file.size / 1024 / 1024).toFixed(2)} MB</div>
+          </div>
+        </div>
+        <button class="remove-file-btn" data-index="${index}" style="background:#dc2626;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer">
+          <i class="fas fa-times"></i> Delete
+        </button>
+      `;
+      fileItems.appendChild(item);
+    });
+
+    fileItems.querySelectorAll('.remove-file-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const index = parseInt(btn.dataset.index);
+        mergeFiles.splice(index, 1);
+        const dt = new DataTransfer();
+        mergeFiles.forEach(f => dt.items.add(f));
+        mergeFileInput.files = dt.files;
+        updateFileList();
+      });
+    });
+  }
+
+  btnMerge.addEventListener('click', async () => {
+    if (mergeFiles.length < 2) {
+      alert('Vui lòng chọn ít nhất 2 file để ghép');
+      return;
+    }
+
+    btnMerge.disabled = true;
+    btnMerge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang ghép...';
+
+    const form = new FormData();
+    mergeFiles.forEach((file, index) => {
+      form.append(`audio_${index}`, file);
+    });
+    form.append('format', mergeFormatSelect.value);
+
+    try {
+      const res = await fetch(`{{ url_for('merge_audio') }}`, { method: 'POST', body: form });
+      const data = await res.json();
+      
+      if (res.ok && data.success) {
+        mergeResultBox.style.display = 'block';
+        mergeResultMsg.textContent = data.message || 'Audio merged successfully!';
+        // Store download_url for download button (requires auth)
+        mergeDownloadLink.dataset.downloadUrl = data.download_url;
+        mergeDownloadLink.setAttribute('download', data.filename);
+
+        // Load waveform preview using preview_url (no auth required)
+        try {
+          if (window.mergePreviewWs) { window.mergePreviewWs.destroy(); }
+          window.mergePreviewWs = WaveSurfer.create({
+            container: '#mergeResultWave',
+            height: 110,
+            waveColor: '#ffffff',
+            progressColor: '#e5e7eb',
+            cursorColor: '#8b5cf6',
+            barWidth: 2,
+            barGap: 1,
+            responsive: true
+          });
+          // Use preview_url for waveform (no auth required) - allows review
+          const previewUrl = data.preview_url || data.download_url;
+          window.mergePreviewWs.load(previewUrl);
+          const btn = document.getElementById('mergePreviewPlay');
+          const time = document.getElementById('mergePreviewTime');
+          const fmt = (t) => {
+            const m = Math.floor(t / 60);
+            const s = Math.floor(t % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+          };
+          btn.onclick = () => {
+            window.mergePreviewWs.isPlaying() 
+              ? (window.mergePreviewWs.pause(), btn.innerHTML = '<i class="fas fa-play"></i>')
+              : (window.mergePreviewWs.play(), btn.innerHTML = '<i class="fas fa-pause"></i>');
+          };
+          window.mergePreviewWs.on('timeupdate', (t) => {
+            time.textContent = `${fmt(t)} / ${fmt(window.mergePreviewWs.getDuration() || 0)}`;
+          });
+        } catch (e) {
+          console.error('Waveform error:', e);
+        }
+
+        mergeLastResult = {
+          filename: data.filename,
+          download_url: data.download_url,
+          preview_url: data.preview_url || data.download_url
+        };
+        // Save output data to sessionStorage for potential restore after login
+        sessionStorage.setItem('cut_output_data', JSON.stringify({
+          type: 'merge',
+          result: mergeLastResult,
+          message: mergeResultMsg ? mergeResultMsg.textContent : 'Complete!'
+        }));
+        // Save to merge history
+        mergeHistory.splice(mergeHistoryIndex + 1);
+        mergeHistory.push({ 
+          url: data.preview_url || data.download_url, // Use preview_url for playback (no auth)
+          download_url: data.download_url, // Keep download_url for download button (requires auth)
+          filename: data.filename 
+        });
+        mergeHistoryIndex = mergeHistory.length - 1;
+        updateMergeGoBackButton();
+      } else {
+        alert(data.error || 'Merge audio error');
+      }
+    } catch (e) {
+      alert('Error: ' + e.message);
+    } finally {
+      btnMerge.disabled = false;
+      btnMerge.innerHTML = '<i class="fas fa-link"></i> Merge Audio';
+    }
+  });
+
+  // Update merge go back button state
+  function updateMergeGoBackButton() {
+    const goBackBtn = document.getElementById('goBackOneStepMergeBtn');
+    
+    // Show "Go back one step" button if there's at least one previous version
+    if (mergeHistory.length > 1 && mergeHistoryIndex > 0) {
+      goBackBtn.style.display = 'inline-block';
+    } else {
+      goBackBtn.style.display = 'none';
+    }
+  }
+
+  // Use merge output as input for next merge/edit
+  document.getElementById('useAsInputMergeBtn').addEventListener('click', async () => {
+    if (!mergeLastResult) return;
+    try {
+      const res = await fetch(mergeLastResult.download_url);
+      const blob = await res.blob();
+      // Add merged file to mergeFiles list
+      mergeFiles.push(blob);
+      const dt = new DataTransfer();
+      mergeFiles.forEach(f => dt.items.add(f));
+      mergeFileInput.files = dt.files;
+      updateFileList();
+      mergeResultBox.style.display = 'none';
+      alert('File đã được thêm vào danh sách ghép. Bạn có thể ghép thêm file khác hoặc chuyển sang tab Cắt để chỉnh sửa.');
+    } catch (e) {
+      alert('Error loading file: ' + e.message);
+    }
+  });
+
+
+  // Go back one step in merge history
+  document.getElementById('goBackOneStepMergeBtn').addEventListener('click', async () => {
+    if (mergeHistory.length > 1 && mergeHistoryIndex > 0) {
+      mergeHistoryIndex--;
+      const item = mergeHistory[mergeHistoryIndex];
+      try {
+        // Fetch and load the previous version
+        const res = await fetch(item.url);
+        const blob = await res.blob();
+        
+        // Update preview
+        if (window.mergePreviewWs) { window.mergePreviewWs.destroy(); }
+        window.mergePreviewWs = WaveSurfer.create({
+          container: '#mergeResultWave',
+          height: 110,
+          waveColor: '#ffffff',
+          progressColor: '#e5e7eb',
+          cursorColor: '#8b5cf6',
+          barWidth: 2,
+          barGap: 1,
+          responsive: true
+        });
+        window.mergePreviewWs.load(item.url);
+        const btn = document.getElementById('mergePreviewPlay');
+        const time = document.getElementById('mergePreviewTime');
+        const fmt = (t) => {
+          const m = Math.floor(t / 60);
+          const s = Math.floor(t % 60).toString().padStart(2, '0');
+          return `${m}:${s}`;
+        };
+        btn.onclick = () => {
+          window.mergePreviewWs.isPlaying() 
+            ? (window.mergePreviewWs.pause(), btn.innerHTML = '<i class="fas fa-play"></i>')
+            : (window.mergePreviewWs.play(), btn.innerHTML = '<i class="fas fa-pause"></i>');
+        };
+        window.mergePreviewWs.on('timeupdate', (t) => {
+          time.textContent = `${fmt(t)} / ${fmt(window.mergePreviewWs.getDuration() || 0)}`;
+        });
+        
+        // Update download link - store download_url for download button (requires auth)
+        const mergeDownloadUrl = item.download_url || item.url; // Use download_url from history if available
+        mergeDownloadLink.dataset.downloadUrl = mergeDownloadUrl;
+        mergeDownloadLink.setAttribute('download', item.filename);
+        
+        // Update lastResult - preserve both preview and download URLs
+        mergeLastResult = { 
+          filename: item.filename, 
+          download_url: mergeDownloadUrl, 
+          preview_url: item.url // item.url is preview_url for playback
+        };
+        
+        // Update buttons
+        updateMergeGoBackButton();
+        
+        alert('Reverted to previous product!');
+      } catch (e) {
+        alert('Error loading file: ' + e.message);
+      }
+    }
+  });
+
+  // Transfer output from Merge to Cut
+  document.getElementById('transferToCutBtn').addEventListener('click', async () => {
+    if (!mergeLastResult) {
+      alert('No output file available to transfer');
+      return;
+    }
+    
+    try {
+      // Fetch the output file
+      const res = await fetch(mergeLastResult.download_url);
+      const blob = await res.blob();
+      
+      // Load into wavesurfer for Cut interface
+      currentFile = blob;
+      const url = URL.createObjectURL(blob);
+      audioPreview.src = url;
+      audioPreview.style.display = 'block';
+      await wavesurfer.load(url);
+      const r = ensureRegion();
+      setInputsFromRegion(r.start, r.end);
+      
+      // Switch to Cut tab
+      cutInterface.style.display = 'block';
+      mergeInterface.style.display = 'none';
+      tabCut.style.background = 'linear-gradient(135deg,#22c55e,#16a34a)';
+      tabCut.style.color = '#fff';
+      tabMerge.style.background = '#1a1a1a';
+      tabMerge.style.color = '#9ca3af';
+      
+      // Hide merge result box
+      mergeResultBox.style.display = 'none';
+      
+      alert('File đã được chuyển sang phần Cắt và load vào waveform!');
+    } catch (e) {
+      alert('Error transferring file: ' + e.message);
+    }
+  });
+
+  btnSaveMerge.addEventListener('click', async () => {
+    if (!mergeLastResult) {
+      alert('No output file available. Please merge audio first.');
+      return;
+    }
+
+    // Check auth before saving
+    if (!requireAuth({action: 'save', filename: mergeLastResult.filename, feature: 'Audio Editor'})) {
+      return;
+    }
+
+    // Save current URL to sessionStorage so we can return here after saving
+    sessionStorage.setItem('return_url', window.location.href);
+
+    const body = new URLSearchParams({
+      filename: mergeLastResult.filename,
+      feature: 'Audio Editor'
+    });
+
+    try {
+      const res = await fetch(`{{ url_for('save_file') }}`, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body });
+      const contentType = res.headers.get('Content-Type') || '';
+      let result = {};
+      if (contentType.includes('application/json')) {
+        result = await res.json();
+      }
+      if (!res.ok || result.success === false) {
+        alert('❌ Error: ' + (result.error || 'Unable to save file.'));
+      } else {
+        alert(result.message || 'File saved successfully!');
+      }
+    } catch (e) {
+      alert('Error saving file: ' + e.message);
+    }
+  });
+  
+  // Help modal functionality
+  const guidesBaseUrl = '{{ url_for("static", filename="guides/") }}';
+  document.getElementById('helpBtn').addEventListener('click', async () => {
+    const modal = document.getElementById('helpModal');
+    const content = document.getElementById('helpContent');
+    modal.style.display = 'block';
+    
+    // Load help content from file
+    try {
+      const response = await fetch(guidesBaseUrl + 'cut_guide.txt');
+      if (response.ok) {
+        const text = await response.text();
+        let html = text.replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>');
+        html = '<p>' + html + '</p>';
+        html = html.replace(/\[img:([^\]]+)\]/g, function(match, filename) {
+          return '<img src="' + guidesBaseUrl + filename + '" style="max-width:100%;border-radius:8px;margin:15px 0" alt="Guide image">';
+        });
+        content.innerHTML = html;
+      } else {
+        content.innerHTML = '<p style="color:#9ca3af">Help guide will be available soon. Please check back later.</p>';
+      }
+    } catch (e) {
+      content.innerHTML = '<p style="color:#9ca3af">Help guide will be available soon. Please check back later.</p>';
+    }
+  });
+
+  document.getElementById('closeHelp').addEventListener('click', () => {
+    document.getElementById('helpModal').style.display = 'none';
+  });
+
+  document.getElementById('helpModal').addEventListener('click', (e) => {
+    if (e.target.id === 'helpModal') {
+      document.getElementById('helpModal').style.display = 'none';
+    }
+  });
+
+  // Check if returning from login and execute pending save action
+  window.addEventListener('DOMContentLoaded', () => {
+    // Restore output if exists (after login)
+    restoreOutputIfExists();
+    const pendingAction = sessionStorage.getItem('pending_action');
+    if (pendingAction && isLoggedIn) {
+      const action = JSON.parse(pendingAction);
+      sessionStorage.removeItem('pending_action');
+      
+      if (action.action === 'save') {
+        // Auto-save after login
+        const body = new URLSearchParams({ filename: action.filename, feature: action.feature });
+        fetch(`{{ url_for('save_file') }}`, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body })
+          .then(async r => {
+            const contentType = r.headers.get('Content-Type') || '';
+            let result = {};
+            if (contentType.includes('application/json')) {
+              result = await r.json();
+            }
+            if (!r.ok || result.success === false) {
+              alert('❌ Error: ' + (result.error || 'Unable to save file.'));
+            } else {
+              alert('✅ ' + (result.message || 'File saved successfully!'));
+            }
+          })
+          .catch(err => console.error(err));
+      } else if (action.action === 'download') {
+        // Auto-download after login
+        window.open(action.url, '_blank');
+      }
+    }
+  });
+})();
+</script>
+
+{% endblock %}
+
+

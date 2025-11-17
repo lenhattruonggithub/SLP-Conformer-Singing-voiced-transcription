@@ -1,0 +1,790 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="function-page" id="tonePage">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:10px">
+    <h2 style="margin-bottom:0">🎚️ Change Tone (Pitch) & Speed</h2>
+    <button id="helpBtn" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:8px 16px;font-size:14px">
+      <i class="fas fa-question-circle"></i> Help
+    </button>
+  </div>
+
+  <div class="upload-section" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px">
+    <label for="fileInput" style="flex:1;min-width:200px;padding:12px;border:2px dashed #8b5cf6;border-radius:8px;background:#1a1a1a;text-align:center;cursor:pointer;transition:all 0.2s;color:#9ca3af">
+      <i class="fas fa-upload"></i> Choose audio file
+      <input type="file" id="fileInput" accept="audio/*" style="display:none" />
+    </label>
+    <button class="record-btn" id="recordBtn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">🎙️ Mic</button>
+    <button class="stop-btn" id="stopBtn" disabled>⏹️ Stop</button>
+    <div id="fileStatus" style="color:#22c55e;font-size:14px;display:none"></div>
+  </div>
+
+  <div id="waveWrapper" style="background:#0f0f0f;border:1px solid #333;border-radius:10px;padding:18px">
+    <div id="waveform" style="height:140px"></div>
+    <div id="timeline" style="height:24px;margin-top:8px"></div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:10px;margin-top:16px">
+    <button id="playPause" class="action-btn"><i class="fas fa-play"></i> Play</button>
+    <button id="replay" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)"><i class="fas fa-rotate-right"></i> Replay</button>
+    <div id="timeDisplay" style="margin-left:auto;color:#9ca3af">0:00 / 0:00</div>
+  </div>
+
+  <div class="controls-section" style="margin-top:16px;background:#1a1a1a;border-color:#333;color:#ddd">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div style="width:100%;max-width:100%;overflow:hidden">
+        <label>Playback speed (speed)</label>
+        <input type="range" id="speed" min="50" max="200" value="100" style="width:100%;max-width:100%" />
+        <div style="display:flex;align-items:center;gap:10px;color:#cbd5e1;margin-top:4px;flex-wrap:wrap">
+          <span>x<span id="speedValue">1.00</span></span>
+          <div style="margin-left:auto;background:#0f0f0f;border:1px solid #2b2b2b;border-radius:8px;padding:6px 10px;white-space:nowrap">BPM/MINUTE <b id="bpmLabel">120</b></div>
+        </div>
+      </div>
+      <div style="width:100%;max-width:100%;overflow:hidden">
+        <label>Pitch (semitones)</label>
+        <input type="range" id="semitones" min="-12" max="12" value="0" step="1" style="width:100%;max-width:100%" />
+        <div style="display:flex;align-items:center;gap:10px;color:#cbd5e1;margin-top:4px;flex-wrap:wrap">
+          <span>Value: <span id="semitonesValue">0</span></span>
+          <div style="margin-left:auto;background:#0f0f0f;border:1px solid #2b2b2b;border-radius:8px;padding:6px 10px;white-space:nowrap">MUSICAL KEY <b id="keyLabel">A</b></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:10px">
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px;color:#cbd5e1">
+        Format:
+        <select id="formatSelect" style="background:#111;border:1px solid #2b2b2b;color:#e8e8e8;border-radius:8px;padding:6px 10px">
+          <option value="mp3">MP3</option>
+          <option value="m4a">M4A</option>
+          <option value="wav">WAV</option>
+        </select>
+      </div>
+    </div>
+    <div class="button-group" style="justify-content:flex-start;margin-top:12px">
+      <button class="action-btn" id="applyBtn">Change Tone</button>
+      {% if session.get('user') %}
+      <button class="action-btn" id="saveBtn">Save</button>
+      <button class="action-btn" id="downloadBtn" onclick="return downloadProcessedFile();">Download</button>
+      {% else %}
+      <button class="action-btn" disabled style="opacity:0.5;cursor:not-allowed" title="Please login to save files">Save</button>
+      <button class="action-btn" disabled style="opacity:0.5;cursor:not-allowed" title="Please login to download files">Download</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div id="resultBox" style="display:none;margin-top:16px;padding:16px;border:1px solid #333;border-radius:10px;background:#111">
+    <div style="color:#22c55e;font-weight:600" id="resultMsg">Complete!</div>
+    <div id="resultWave" style="height:110px;border-radius:8px;background:#0f0f0f;border:1px solid #2e2e2e"></div>
+    <div style="display:flex;align-items:center;gap:10px;margin:8px 0">
+      <button id="previewPlay" class="action-btn" style="padding:8px 14px"><i class="fas fa-play"></i></button>
+      <span id="previewTime" style="color:#cbd5e1;font-size:12px">0:00 / 0:00</span>
+    </div>
+    {% if session.get('user') %}
+    <a id="downloadLink" class="action-btn" style="margin-top:10px;display:inline-block" href="#" download onclick="event.preventDefault(); event.stopPropagation(); return downloadProcessedFile();">Download</a>
+    {% else %}
+    <a id="downloadLink" class="action-btn" style="margin-top:10px;display:inline-block;opacity:0.5;cursor:not-allowed;pointer-events:none" href="#" title="Please login to download files">Download</a>
+    {% endif %}
+  </div>
+
+  <a href="{{ url_for('dashboard') }}" class="back">← Go back</a>
+</div>
+
+<!-- Help Modal -->
+<div id="helpModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:10000;overflow-y:auto;padding:40px 20px">
+  <div style="max-width:900px;margin:0 auto;background:#1a1a1a;border-radius:16px;padding:30px;border:1px solid #333;position:relative">
+    <button id="closeHelp" style="position:absolute;top:15px;right:15px;background:#ef4444;color:#fff;border:none;border-radius:8px;width:36px;height:36px;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center">&times;</button>
+    <h2 style="color:#22c55e;margin-bottom:20px;padding-right:40px">📖 Help Guide: Change Tone (Pitch) & Speed</h2>
+    <div id="helpContent" style="color:#e8e8e8;line-height:1.8">
+      <p style="color:#9ca3af;margin-bottom:20px">Loading guide...</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+<script src="https://unpkg.com/wavesurfer.js@7/dist/plugins/timeline.min.js"></script>
+
+<script>
+let audioBlob = null, mediaRecorder, audioChunks = [];
+const user = "{{ session.get('user') or '' }}";
+const isLoggedIn = {% if session.get('user') %}true{% else %}false{% endif %};
+
+// Hàm xử lý tải file đã xử lý
+function downloadProcessedFile() {
+  // Use the same download logic as the downloadBtn event listener
+  const link = document.getElementById('downloadLink');
+  if (!link) {
+    alert('No output file available');
+    return false;
+  }
+  
+  const downloadUrl = link.dataset.downloadUrl || link.href;
+  const filename = link.getAttribute('download') || 'tone_output.mp3';
+  
+  if (!downloadUrl || downloadUrl === '#') {
+    alert('No output file available. Please process audio first.');
+    return false;
+  }
+  
+  // Download requires auth (same as save)
+  if (!requireAuth({ action: 'download', url: downloadUrl })) {
+    return false;
+  }
+  
+  // Use fetch to download file and handle errors properly (same as separate.html and cut.html)
+  fetch(downloadUrl)
+    .then(response => {
+      if (!response.ok) {
+        if (response.status === 401) {
+          return response.json().then(data => {
+            if (data.login_required || data.error === 'auth_required') {
+              alert('⚠️ Please login to download files!');
+              requireAuth({ action: 'download', url: downloadUrl });
+              throw new Error('Authentication required');
+            }
+            throw new Error(`Download failed: ${response.statusText}`);
+          });
+        }
+        throw new Error(`Download failed: ${response.statusText}`);
+      }
+      return response.blob();
+    })
+    .then(blob => {
+      // Verify it's actually audio, not HTML
+      return blob.slice(0, 12).arrayBuffer().then(buffer => {
+        const blobStart = new Uint8Array(buffer);
+        // Check for HTML markers: '<', '<!', '<!D', '<!d', '<h', '<H'
+        if (blobStart[0] === 0x3C || (blobStart[0] === 0x3C && blobStart[1] === 0x21) || 
+            (blobStart[0] === 0x3C && (blobStart[1] === 0x68 || blobStart[1] === 0x48))) {
+          throw new Error('Server returned HTML instead of audio file. Please try again.');
+        }
+        return blob;
+      });
+    })
+    .then(blob => {
+      // Create download link with blob URL
+      const blobUrl = URL.createObjectURL(blob);
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.href = blobUrl;
+      downloadAnchor.download = filename;
+      downloadAnchor.style.display = 'none';
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      document.body.removeChild(downloadAnchor);
+      
+      // Clean up blob URL
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+    })
+    .catch(error => {
+      console.error('Download error:', error);
+      alert('Error downloading file: ' + error.message);
+    });
+  
+  return false;
+}
+
+// Helper function to check auth and redirect
+function requireAuth(callback) {
+  if (!isLoggedIn) {
+    // Save current page URL and callback data
+    const currentUrl = window.location.href;
+    sessionStorage.setItem('return_url', currentUrl);
+    sessionStorage.setItem('pending_action', JSON.stringify(callback));
+    
+    // Save output data if exists (for restore after login)
+    const resultBox = document.getElementById('resultBox');
+    if (resultBox && resultBox.style.display !== 'none') {
+      const downloadLink = document.getElementById('downloadLink');
+      const resultMsg = document.getElementById('resultMsg');
+      if (downloadLink && downloadLink.href && downloadLink.href !== '#') {
+        const outputData = {
+          filename: downloadLink.getAttribute('download') || 'tone_output.mp3',
+          download_url: downloadLink.href,
+          preview_url: downloadLink.href,
+          message: resultMsg ? resultMsg.textContent : 'Complete!',
+          feature: 'pitch'
+        };
+        sessionStorage.setItem('pitch_output_data', JSON.stringify(outputData));
+      }
+    }
+    
+    alert('⚠️ Please login to perform this action!');
+    window.location.href = `{{ url_for('login') }}?next=${encodeURIComponent(currentUrl)}`;
+    return false;
+  }
+  return true;
+}
+const wavesurfer = WaveSurfer.create({ container:'#waveform', height:140, waveColor:'#60a5fa', progressColor:'#22c55e', cursorColor:'#8b5cf6', barWidth:2, barGap:1 });
+const timeline = wavesurfer.registerPlugin((window.TimelinePlugin || (window.WaveSurfer && WaveSurfer.Timeline)).create({ container:'#timeline' }));
+let previewWs = null;
+
+function fmt(t){const m=Math.floor(t/60);const s=Math.floor(t%60).toString().padStart(2,'0');return m+':'+s;}
+
+// Wait for DOM to be ready
+// Restore output after login
+function restoreOutputIfExists() {
+  const outputDataStr = sessionStorage.getItem('pitch_output_data');
+  if (outputDataStr) {
+    try {
+      const outputData = JSON.parse(outputDataStr);
+      const resultBox = document.getElementById('resultBox');
+      const resultMsg = document.getElementById('resultMsg');
+      const downloadLink = document.getElementById('downloadLink');
+      
+      if (resultBox && resultMsg && downloadLink) {
+        resultBox.style.display = 'block';
+        resultMsg.textContent = outputData.message || 'Complete!';
+        downloadLink.dataset.downloadUrl = outputData.download_url;
+        downloadLink.setAttribute('download', outputData.filename || 'tone_shifted_audio.mp3');
+        // Don't set href directly - use dataset.downloadUrl instead to avoid HTML redirect
+        // downloadLink.href will remain '#' and downloadProcessedFile() will use dataset.downloadUrl
+        
+        // Load waveform
+        if(previewWs){ previewWs.destroy(); }
+        previewWs = WaveSurfer.create({ container:'#resultWave', height:110, waveColor:'#ffffff', progressColor:'#e5e7eb', cursorColor:'#8b5cf6', barWidth:2, barGap:1 });
+        previewWs.load(outputData.preview_url || outputData.download_url);
+        
+        const btn = document.getElementById('previewPlay');
+        const time = document.getElementById('previewTime');
+        if(btn) {
+          btn.onclick = function(){
+            if(previewWs.isPlaying()) {
+              previewWs.pause();
+              btn.innerHTML = '<i class="fas fa-play"></i>';
+            } else {
+              previewWs.play();
+              btn.innerHTML = '<i class="fas fa-pause"></i>';
+            }
+          };
+        }
+        if(time && previewWs) {
+          previewWs.on('timeupdate', function(t){
+            const dur = previewWs.getDuration() || 0;
+            time.textContent = fmt(t) + ' / ' + fmt(dur);
+          });
+        }
+        
+        sessionStorage.removeItem('pitch_output_data');
+      }
+    } catch(e) {
+      console.error('Error restoring output:', e);
+    }
+  }
+}
+
+
+document.addEventListener('DOMContentLoaded', function() {
+  // Restore output if exists (after login)
+  restoreOutputIfExists();
+  
+  // Initialize elements inside DOMContentLoaded
+  const semi = document.getElementById('semitones');
+  const semiVal = document.getElementById('semitonesValue');
+  const half = document.getElementById('halfStep');
+  const keyLabel = document.getElementById('keyLabel');
+  const speed = document.getElementById('speed');
+  const speedVal = document.getElementById('speedValue');
+  const bpmLabel = document.getElementById('bpmLabel');
+  
+  // Setup semitones controls
+  if (semi && semiVal && keyLabel) {
+    semi.addEventListener('input', () => {
+      semiVal.textContent = semi.value;
+      updateKey();
+    });
+    function updateKey() {
+      const notes = ['A', 'A#', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#'];
+      const shift = Math.round(parseFloat(semi.value || 0));
+      const idx = ((0 + shift) % 12 + 12) % 12;
+      keyLabel.textContent = notes[idx];
+    }
+  }
+  
+  if (half && semi) {
+    half.addEventListener('change', () => {
+      semi.step = half.checked ? '0.5' : '1';
+    });
+  }
+  
+  // Setup speed controls
+  function applySpeed() {
+    if (!speed || !speedVal || !bpmLabel) return;
+    const v = (Number(speed.value) || 100) / 100;
+    speedVal.textContent = v.toFixed(2);
+    bpmLabel.textContent = Math.round(120 * v);
+    try {
+      if (wavesurfer && wavesurfer.getDuration() > 0) {
+        wavesurfer.setPlaybackRate(v);
+      }
+      if (previewWs && previewWs.getDuration() > 0) {
+        previewWs.setPlaybackRate(v);
+      }
+    } catch (e) {
+      console.error('Speed error:', e);
+    }
+  }
+  
+  if (speed) {
+    speed.addEventListener('input', applySpeed);
+  }
+  
+  const fileInput = document.getElementById('fileInput');
+  if(!fileInput) {
+    console.error('File input not found!');
+    return;
+  }
+  
+  fileInput.addEventListener('change', async function(e){
+    const f = e.target.files[0];
+    const fileStatus = document.getElementById('fileStatus');
+    if(!f) {
+      console.log('No file selected');
+      if(fileStatus) fileStatus.style.display = 'none';
+      return;
+    }
+    console.log('File selected:', f.name, f.type, f.size);
+    audioBlob = f;
+    if(fileStatus) {
+      fileStatus.textContent = '✓ ' + f.name + ' (' + (f.size/1024/1024).toFixed(2) + ' MB)';
+      fileStatus.style.display = 'block';
+      fileStatus.style.color = '#22c55e';
+    }
+    
+    try {
+      const url = URL.createObjectURL(f);
+      await wavesurfer.load(url);
+      console.log('Waveform loaded successfully');
+      // Apply speed after loading
+      applySpeed();
+      // Update label text
+      const label = document.querySelector('label[for="fileInput"]');
+      if(label) label.innerHTML = '<i class="fas fa-file-audio"></i> ' + f.name;
+    } catch(err) {
+      console.error('Error loading file:', err);
+      alert('Error loading file: ' + (err.message || err));
+      if(fileStatus) {
+        fileStatus.textContent = '❌ Error loading file';
+        fileStatus.style.color = '#ef4444';
+      }
+    }
+  });
+  
+  const recordBtn = document.getElementById('recordBtn');
+  if (recordBtn) {
+    recordBtn.addEventListener('click', async () => {
+  // Check browser support
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert('Your browser does not support recording. Please use Chrome, Firefox, or Edge.');
+    return;
+  }
+  
+  // Check MediaRecorder support
+  if (!window.MediaRecorder) {
+    alert('Browser does not support MediaRecorder. Please update your browser.');
+    return;
+  }
+
+  try {
+    // Check microphone permission state first
+    let permissionStatus = 'prompt';
+    if (navigator.permissions && navigator.permissions.query) {
+      try {
+        const result = await navigator.permissions.query({ name: 'microphone' });
+        permissionStatus = result.state;
+        console.log('Microphone permission state:', permissionStatus);
+        
+        // If permission is denied, show helpful message
+        if (result.state === 'denied') {
+          alert('⚠️ Microphone access has been denied.\n\nPlease:\n1. Click the 🔒 (lock) icon in the browser address bar\n2. Select "Allow" for Microphone\n3. Refresh the page and try again');
+          return;
+        }
+      } catch (permErr) {
+        console.log('Permission query not supported, proceeding...');
+      }
+    }
+
+    // Stop previous stream if exists
+    if (mediaRecorder && mediaRecorder.stream) {
+      mediaRecorder.stream.getTracks().forEach(track => track.stop());
+    }
+
+    // Request microphone access (browser will prompt if permission is 'prompt')
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.stream = stream; // Save stream reference for cleanup
+    audioChunks = [];
+    
+    mediaRecorder.start();
+    document.getElementById('recordBtn').disabled = true;
+    document.getElementById('stopBtn').disabled = false;
+    document.getElementById('recordBtn').innerHTML = '🎙️ Recording...';
+    
+    mediaRecorder.ondataavailable = e => {
+      if (e.data.size > 0) {
+        audioChunks.push(e.data);
+      }
+    };
+    
+    mediaRecorder.onstop = () => {
+      // Stop all tracks to release microphone
+      stream.getTracks().forEach(track => track.stop());
+      
+      if (audioChunks.length === 0) {
+        alert('No audio data was recorded.');
+        document.getElementById('recordBtn').disabled = false;
+        document.getElementById('stopBtn').disabled = true;
+        document.getElementById('recordBtn').innerHTML = '🎙️ Mic';
+        return;
+      }
+      
+      audioBlob = new Blob(audioChunks, {type: 'audio/webm'});
+      wavesurfer.load(URL.createObjectURL(audioBlob));
+      document.getElementById('recordBtn').innerHTML = '🎙️ Mic';
+      alert('Recording successful!');
+    };
+    
+    mediaRecorder.onerror = (e) => {
+      console.error('MediaRecorder error:', e);
+      alert('Recording error: ' + (e.error?.message || 'Unknown error'));
+      stream.getTracks().forEach(track => track.stop());
+      document.getElementById('recordBtn').disabled = false;
+      document.getElementById('stopBtn').disabled = true;
+      document.getElementById('recordBtn').innerHTML = '🎙️ Mic';
+    };
+    
+  } catch(e) {
+    console.error('Microphone error:', e);
+    let errorMsg = '';
+    let showInstructions = false;
+    
+    if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+      errorMsg = '⚠️ Microphone access has been denied.\n\n';
+      showInstructions = true;
+    } else if (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') {
+      errorMsg = '❌ Microphone not found. Please check your device.';
+    } else if (e.name === 'NotReadableError' || e.name === 'TrackStartError') {
+      errorMsg = '⚠️ Microphone is being used by another application. Please close the other application and try again.';
+    } else {
+      errorMsg = '❌ Error: ' + (e.message || e.name || 'Unknown error');
+    }
+    
+    if (showInstructions) {
+      errorMsg += 'Please follow these steps:\n\n';
+      errorMsg += '1. Click the 🔒 (lock) icon in the browser address bar\n';
+      errorMsg += '2. Find "Microphone" and select "Allow"\n';
+      errorMsg += '3. Refresh the page (F5) and try again\n\n';
+      errorMsg += 'Or go to Browser Settings → Privacy → Site Settings → Microphone';
+    }
+    
+    alert(errorMsg);
+      recordBtn.innerHTML = '🎙️ Mic';
+      recordBtn.disabled = false;
+      const stopBtn = document.getElementById('stopBtn');
+      if (stopBtn) stopBtn.disabled = true;
+    }
+    });
+  }
+  
+  const stopBtn = document.getElementById('stopBtn');
+  if (stopBtn) {
+    stopBtn.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
+      // Also stop stream tracks
+      if (mediaRecorder && mediaRecorder.stream) {
+        mediaRecorder.stream.getTracks().forEach(track => track.stop());
+      }
+      const recordBtn = document.getElementById('recordBtn');
+      if (recordBtn) {
+        recordBtn.disabled = false;
+        recordBtn.innerHTML = '🎙️ Mic';
+      }
+      stopBtn.disabled = true;
+    });
+  }
+  
+  // Help modal functionality
+  const guidesBaseUrl = '{{ url_for("static", filename="guides/") }}';
+  const helpBtn = document.getElementById('helpBtn');
+  if (helpBtn) {
+    helpBtn.addEventListener('click', async () => {
+      const modal = document.getElementById('helpModal');
+      const content = document.getElementById('helpContent');
+      if (modal) modal.style.display = 'block';
+      
+      // Load help content from file
+      if (content) {
+        try {
+          const response = await fetch(guidesBaseUrl + 'pitch_guide.txt');
+          if (response.ok) {
+            const text = await response.text();
+            // Convert plain text to formatted HTML (basic markdown-like formatting)
+            let html = text.replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>');
+            html = '<p>' + html + '</p>';
+            // Convert image references [img:filename] to actual img tags
+            html = html.replace(/\[img:([^\]]+)\]/g, function(match, filename) {
+              return '<img src="' + guidesBaseUrl + filename + '" style="max-width:100%;border-radius:8px;margin:15px 0" alt="Guide image">';
+            });
+            content.innerHTML = html;
+          } else {
+            content.innerHTML = '<p style="color:#9ca3af">Help guide will be available soon. Please check back later.</p>';
+          }
+        } catch (e) {
+          content.innerHTML = '<p style="color:#9ca3af">Help guide will be available soon. Please check back later.</p>';
+        }
+      }
+    });
+  }
+  
+  const closeHelp = document.getElementById('closeHelp');
+  if (closeHelp) {
+    closeHelp.addEventListener('click', () => {
+      const modal = document.getElementById('helpModal');
+      if (modal) modal.style.display = 'none';
+    });
+  }
+  
+  // Close modal when clicking outside
+  const helpModal = document.getElementById('helpModal');
+  if (helpModal) {
+    helpModal.addEventListener('click', (e) => {
+      if (e.target.id === 'helpModal') {
+        helpModal.style.display = 'none';
+      }
+    });
+  }
+  
+  // Playback controls
+  const playPause = document.getElementById('playPause');
+  const replay = document.getElementById('replay');
+  const timeDisplay = document.getElementById('timeDisplay');
+  
+  if (playPause) {
+    playPause.addEventListener('click', () => {
+      if (wavesurfer.isPlaying()) {
+        wavesurfer.pause();
+        playPause.innerHTML = '<i class="fas fa-play"></i> Play';
+      } else {
+        wavesurfer.play();
+        playPause.innerHTML = '<i class="fas fa-pause"></i> Pause';
+      }
+    });
+  }
+  
+  if (replay) {
+    replay.addEventListener('click', () => {
+      wavesurfer.seekTo(0);
+      wavesurfer.play();
+      if (playPause) playPause.innerHTML = '<i class="fas fa-pause"></i> Pause';
+    });
+  }
+  
+  wavesurfer.on('timeupdate', () => {
+    if (timeDisplay) {
+      const current = fmt(wavesurfer.getCurrentTime());
+      const duration = fmt(wavesurfer.getDuration());
+      timeDisplay.textContent = `${current} / ${duration}`;
+    }
+  });
+  
+  // Apply tone button
+  const applyBtn = document.getElementById('applyBtn');
+  if (applyBtn) {
+    applyBtn.addEventListener('click', async () => {
+      if (!audioBlob) {
+        alert('Please select an audio file first');
+        return;
+      }
+      
+      const originalText = applyBtn.innerHTML;
+      applyBtn.disabled = true;
+      applyBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Changing tone...';
+      
+  const formData = new FormData();
+  formData.append('audio', audioBlob);
+      formData.append('semitones', document.getElementById('semitones').value || 0);
+      formData.append('speed', document.getElementById('speed').value || 100);
+      formData.append('format', (document.getElementById('formatSelect').value || 'mp3'));
+      
+      try {
+        const response = await fetch('{{ url_for("change_tone") }}', {
+      method: 'POST',
+      body: formData
+    });
+        const data = await response.json();
+        if (!data.success) {
+          alert(data.error || 'Processing error');
+          applyBtn.disabled = false;
+          applyBtn.innerHTML = originalText;
+          return;
+        }
+        document.getElementById('resultBox').style.display = 'block';
+        document.getElementById('resultMsg').textContent = 'Tone changed successfully!';
+        if (previewWs) { previewWs.destroy(); }
+        previewWs = WaveSurfer.create({ container: '#resultWave', height: 110, waveColor: '#ffffff', progressColor: '#e5e7eb', cursorColor: '#8b5cf6', barWidth: 2, barGap: 1 });
+        previewWs.load(data.preview_url || data.download_url);
+        const btn = document.getElementById('previewPlay');
+        const time = document.getElementById('previewTime');
+        if (btn) {
+          btn.onclick = function() {
+            if (previewWs.isPlaying()) {
+              previewWs.pause();
+              btn.innerHTML = '<i class="fas fa-play"></i>';
+            } else {
+              previewWs.play();
+              btn.innerHTML = '<i class="fas fa-pause"></i>';
+            }
+          };
+        }
+        if (time && previewWs) {
+          previewWs.on('timeupdate', function(t) {
+            const dur = previewWs.getDuration() || 0;
+            time.textContent = fmt(t) + ' / ' + fmt(dur);
+          });
+        }
+        const link = document.getElementById('downloadLink');
+        if (link) {
+          link.dataset.downloadUrl = data.download_url;
+          link.setAttribute('download', data.filename);
+          // Don't set href directly - use dataset.downloadUrl instead to avoid HTML redirect
+          // link.href will remain '#' and downloadProcessedFile() will use dataset.downloadUrl
+    }
+  } catch (error) {
+        alert('Error: ' + error.message);
+      } finally {
+        applyBtn.disabled = false;
+        applyBtn.innerHTML = originalText;
+      }
+    });
+  }
+  
+  // Save button
+  const saveBtn = document.getElementById('saveBtn');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', async () => {
+      const link = document.getElementById('downloadLink');
+      if (!link || !link.dataset.downloadUrl) return alert('No output file available');
+      
+      if (!requireAuth({ action: 'save', filename: link.getAttribute('download') || 'tone_output.mp3', feature: 'Tone Changer' })) {
+        return;
+      }
+      
+      // Save current URL
+      sessionStorage.setItem('return_url', window.location.href);
+      
+      const body = new URLSearchParams({ filename: link.getAttribute('download') || 'tone_output.mp3', feature: 'Tone Changer' });
+      try {
+        const r = await fetch('{{ url_for("save_file") }}', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body });
+        const contentType = r.headers.get('Content-Type') || '';
+        let result = {};
+        if (contentType.includes('application/json')) {
+          result = await r.json();
+        }
+        if (!r.ok || result.success === false) {
+          alert('❌ Error: ' + (result.error || 'Unable to save file.'));
+        } else {
+          alert('✅ ' + (result.message || 'File saved successfully!'));
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    });
+  }
+  
+  // Download button
+  const downloadBtn = document.getElementById('downloadBtn');
+  if (downloadBtn) {
+    downloadBtn.addEventListener('click', async () => {
+      const link = document.getElementById('downloadLink');
+      if (!link) return alert('No output file available');
+      const downloadUrl = link.dataset.downloadUrl || link.href;
+      const filename = link.getAttribute('download') || 'tone_output.mp3';
+      
+      if (!downloadUrl || downloadUrl === '#') return alert('No output file available');
+      
+      // Download requires auth (same as save)
+      if (!requireAuth({ action: 'download', url: downloadUrl })) {
+        return;
+      }
+      
+      try {
+        // Use fetch to download file and handle errors properly
+        const response = await fetch(downloadUrl);
+        
+        if (!response.ok) {
+          if (response.status === 401) {
+            const data = await response.json();
+            if (data.login_required) {
+              alert('⚠️ Please login to download files!');
+              requireAuth({ action: 'download', url: downloadUrl });
+              return;
+            }
+          }
+          throw new Error(`Download failed: ${response.statusText}`);
+        }
+        
+        // Get the blob data
+        const blob = await response.blob();
+        
+        // Verify it's actually audio, not HTML
+        const blobStart = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+        // Check for HTML markers: '<', '<!', '<!D', '<!d', '<h', '<H'
+        if (blobStart[0] === 0x3C || (blobStart[0] === 0x3C && blobStart[1] === 0x21) || 
+            (blobStart[0] === 0x3C && (blobStart[1] === 0x68 || blobStart[1] === 0x48))) {
+          throw new Error('Server returned HTML instead of audio file. Please try again.');
+        }
+        
+        // Create download link with blob URL
+        const blobUrl = URL.createObjectURL(blob);
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.href = blobUrl;
+        downloadAnchor.download = filename;
+        downloadAnchor.style.display = 'none';
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        document.body.removeChild(downloadAnchor);
+        
+        // Clean up blob URL
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+      } catch (error) {
+        console.error('Download error:', error);
+        alert('Error downloading file: ' + error.message);
+      }
+    });
+  }
+});
+
+// Check if returning from login and execute pending action
+window.addEventListener('DOMContentLoaded', function() {
+  const pendingAction = sessionStorage.getItem('pending_action');
+  if (pendingAction && isLoggedIn) {
+    try {
+      const action = JSON.parse(pendingAction);
+      sessionStorage.removeItem('pending_action');
+      
+      if (action.action === 'save') {
+        // Auto-save after login
+        const body = new URLSearchParams({ filename: action.filename, feature: action.feature });
+        fetch('{{ url_for('save_file') }}', { method:'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body })
+          .then(async function(r) {
+            const contentType = r.headers.get('Content-Type') || '';
+            let result = {};
+            if (contentType.includes('application/json')) {
+              result = await r.json();
+            }
+            if (!r.ok || result.success === false) {
+              alert('❌ Error: ' + (result.error || 'Unable to save file.'));
+            } else {
+              alert('✅ ' + (result.message || 'File saved successfully!'));
+            }
+          })
+          .catch(function(e) { console.error(e); });
+      } else if (action.action === 'download') {
+        // Auto-download after login
+        window.open(action.url, '_blank');
+      }
+    } catch(e) {
+      console.error('Error processing pending action:', e);
+    }
+  }
+});
+</script>
+{% endblock %}

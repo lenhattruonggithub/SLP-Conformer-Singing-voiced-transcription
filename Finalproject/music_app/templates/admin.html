@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="function-page">
+  <h2><i class="fas fa-shield-alt" style="color:#22c55e"></i> Admin Dashboard</h2>
+  <p style="color:#9ca3af;margin-bottom:20px">Manage users and files</p>
+
+  <!-- User Management -->
+  <div style="background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:20px;margin-bottom:20px">
+    <h3 style="color:#22c55e;margin-bottom:16px"><i class="fas fa-users"></i> User Management</h3>
+    
+    <!-- Add User Form -->
+    <div style="background:#0f0f0f;border:1px solid #2e2e2e;border-radius:8px;padding:16px;margin-bottom:20px">
+      <h4 style="color:#8b5cf6;margin-bottom:12px">Add New User</h4>
+      <form method="POST" action="{{ url_for('admin_add_user') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+        <input type="email" name="email" placeholder="Email" required style="padding:8px;border:1px solid #333;border-radius:6px;background:#1a1a1a;color:#e5e7eb">
+        <input type="text" name="name" placeholder="Name" required style="padding:8px;border:1px solid #333;border-radius:6px;background:#1a1a1a;color:#e5e7eb">
+        <input type="password" name="password" placeholder="Password" required style="padding:8px;border:1px solid #333;border-radius:6px;background:#1a1a1a;color:#e5e7eb">
+        <button type="submit" class="action-btn" style="background:linear-gradient(135deg,#22c55e,#16a34a)"><i class="fas fa-plus"></i> Add User</button>
+      </form>
+    </div>
+
+    <!-- Users List -->
+    <div style="max-height:400px;overflow-y:auto">
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="background:#0f0f0f;border-bottom:2px solid #333">
+            <th style="padding:12px;text-align:left;color:#22c55e">Email</th>
+            <th style="padding:12px;text-align:left;color:#22c55e">Name</th>
+            <th style="padding:12px;text-align:center;color:#22c55e">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in users %}
+          <tr style="border-bottom:1px solid #2e2e2e">
+            <td style="padding:12px;color:#e5e7eb">{{ user.email }}</td>
+            <td style="padding:12px;color:#e5e7eb">{{ user.name }}</td>
+            <td style="padding:12px;text-align:center;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+              <button type="button" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:6px 12px;font-size:13px" onclick="openFeedbackForUser('{{ user.email }}')">
+                <i class="fas fa-envelope"></i> View Feedback / Reply
+              </button>
+              <form method="POST" action="{{ url_for('admin_delete_user') }}" style="display:inline" onsubmit="return confirm('Delete user {{ user.email }}?')">
+                <input type="hidden" name="email" value="{{ user.email }}">
+                <button type="submit" class="action-btn" style="background:linear-gradient(135deg,#ef4444,#dc2626);padding:6px 12px;font-size:13px">
+                  <i class="fas fa-trash"></i> Delete
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Feedback Management -->
+  <div id="feedback" style="background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:20px;margin-bottom:20px">
+    <h3 style="color:#22c55e;margin-bottom:16px"><i class="fas fa-comments"></i> Feedback Management</h3>
+    <p style="color:#9ca3af;margin-bottom:18px">Review messages from users and respond directly. Responses will be delivered to the user's inbox icon.</p>
+
+    {% if feedback %}
+    <div style="display:flex;flex-direction:column;gap:18px;max-height:420px;overflow-y:auto">
+      {% for item in feedback %}
+      <div style="background:#0f0f0f;border:1px solid #2e2e2e;border-radius:10px;padding:18px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+          <div>
+            <div style="color:#8b5cf6;font-weight:600;font-size:16px">{{ item.user }}</div>
+            <div style="color:#9ca3af;font-size:13px">{{ item.email or 'No email provided' }}</div>
+          </div>
+          <div style="color:{% if item.status == 'answered' %}#22c55e{% else %}#f59e0b{% endif %};font-weight:600">{{ item.status|capitalize }}</div>
+        </div>
+        <div style="margin-top:12px;color:#e5e7eb;white-space:pre-line">{{ item.message }}</div>
+        <div style="color:#64748b;font-size:12px;margin-top:10px">Submitted at {{ item.display_time }}</div>
+
+        {% if item.responses %}
+        <div style="margin-top:14px;padding:14px;border:1px solid #2e2e2e;border-radius:10px;background:rgba(34,197,94,0.08)">
+          <div style="color:#22c55e;font-weight:600;margin-bottom:8px"><i class="fas fa-reply"></i> Previous responses</div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            {% for resp in item.responses %}
+            <div style="color:#cbd5e1">
+              <div style="font-size:13px"><strong>{{ resp.admin }}</strong> <span style="color:#9ca3af;font-size:12px">{{ resp.display_time }}</span></div>
+              <div style="margin-top:4px">{{ resp.message }}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('admin_feedback_respond') }}" style="margin-top:16px;display:flex;flex-direction:column;gap:10px">
+          <input type="hidden" name="feedback_id" value="{{ item.id }}">
+          <textarea name="response" rows="3" placeholder="Write a response..." required style="background:#111827;color:#e5e7eb;border:1px solid #2e2e2e;border-radius:8px;padding:10px"></textarea>
+          <div style="display:flex;justify-content:flex-end;gap:10px">
+            <button type="submit" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:8px 16px"><i class="fas fa-paper-plane"></i> Send response</button>
+          </div>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="color:#94a3b8;font-style:italic">No feedback has been submitted yet.</div>
+    {% endif %}
+  </div>
+
+  <!-- File Management -->
+  <div style="background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:20px">
+    <h3 style="color:#22c55e;margin-bottom:16px"><i class="fas fa-folder"></i> File Management</h3>
+    <div style="background:#f59e0b;border:1px solid #d97706;border-radius:8px;padding:12px;margin-bottom:16px;color:#fff">
+      <i class="fas fa-exclamation-triangle"></i> <strong>Warning:</strong> Files are automatically deleted after 30 minutes. Users must download files within 30 minutes to keep them.
+    </div>
+    
+    <div style="max-height:500px;overflow-y:auto">
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="background:#0f0f0f;border-bottom:2px solid #333">
+            <th style="padding:12px;text-align:left;color:#22c55e">User Email</th>
+            <th style="padding:12px;text-align:left;color:#22c55e">Filename</th>
+            <th style="padding:12px;text-align:left;color:#22c55e">Feature</th>
+            <th style="padding:12px;text-align:center;color:#22c55e">Age</th>
+            <th style="padding:12px;text-align:center;color:#22c55e">Delete In</th>
+            <th style="padding:12px;text-align:center;color:#22c55e">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for file in files %}
+          <tr style="border-bottom:1px solid #2e2e2e">
+            <td style="padding:12px;color:#e5e7eb">{{ file.email }}</td>
+            <td style="padding:12px;color:#e5e7eb">{{ file.filename }}</td>
+            <td style="padding:12px;color:#e5e7eb">{{ file.feature }}</td>
+            <td style="padding:12px;text-align:center;color:#e5e7eb">{{ file.age_minutes }} min</td>
+            <td style="padding:12px;text-align:center;color:{% if file.will_delete_in < 5 %}#ef4444{% elif file.will_delete_in < 15 %}#f59e0b{% else %}#22c55e{% endif %}">
+              <strong>{{ file.will_delete_in }} min</strong>
+            </td>
+            <td style="padding:12px;text-align:center">
+              <form method="POST" action="{{ url_for('admin_delete_file') }}" style="display:inline" onsubmit="return confirm('Delete this file?')">
+                <input type="hidden" name="file_id" value="{{ file._id }}">
+                <button type="submit" class="action-btn" style="background:linear-gradient(135deg,#ef4444,#dc2626);padding:6px 12px;font-size:13px">
+                  <i class="fas fa-trash"></i> Delete
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal: User Feedback List -->
+  <div id="userFeedbackModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:10000;align-items:center;justify-content:center;padding:20px">
+    <div style="max-width:900px;width:100%;background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:20px;position:relative">
+      <button onclick="closeUserFeedbackModal()" style="position:absolute;top:12px;right:12px;background:#ef4444;color:#fff;border:none;border-radius:8px;width:36px;height:36px;cursor:pointer;font-size:18px">&times;</button>
+      <h3 style="color:#22c55e;margin:0 0 12px 0"><i class="fas fa-envelope"></i> User Feedback</h3>
+      <div id="userFeedbackList" style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+  </div>
+
+  <!-- Back Button -->
+  <div style="margin-top:32px">
+    <a href="{{ url_for('dashboard') }}" class="back" style="display:inline-block;padding:10px 20px;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#9ca3af;text-decoration:none">
+      <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </a>
+  </div>
+</div>
+
+<style>
+.action-btn {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+.action-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
+}
+</style>
+
+<script>
+    async function openFeedbackForUser(email){
+      try{
+        const res = await fetch(`/api/admin/feedback?email=${encodeURIComponent(email)}`);
+        const data = await res.json();
+        const wrap = document.getElementById('userFeedbackList');
+        wrap.innerHTML = '';
+        if(!data.success){ wrap.innerHTML = `<div style="color:#ef4444">${data.error||'Error loading feedback'}</div>`; }
+        else if(!data.items || data.items.length===0){ wrap.innerHTML = '<div style="color:#9ca3af">No feedback from this user.</div>'; }
+        else{
+          data.items.forEach(item => {
+            const card = document.createElement('div');
+            card.style.cssText = 'border:1px solid #2e2e2e;border-radius:10px;padding:14px;background:#0f0f0f';
+            card.innerHTML = `
+              <div style="color:#cbd5e1;white-space:pre-line">${item.message}</div>
+              <div style="color:#64748b;font-size:12px;margin-top:6px">${new Date(item.timestamp*1000).toLocaleString()}</div>
+              ${Array.isArray(item.responses) && item.responses.length? `<div style=\"margin-top:10px;padding:10px;border:1px solid #2e2e2e;border-radius:8px\"><div style=\"color:#22c55e;font-weight:600;margin-bottom:6px\"><i class=\"fas fa-reply\"></i> Responses</div>${item.responses.map(r=>`<div style=\"color:#cbd5e1;margin-top:6px\"><div style=\"font-size:13px\"><strong>${r.admin}</strong> <span style=\"color:#9ca3af;font-size:12px\">${new Date(r.timestamp*1000).toLocaleString()}</span></div><div>${r.message}</div></div>`).join('')}</div>`: ''}
+              <form method="POST" action="{{ url_for('admin_feedback_respond') }}" style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+                <input type="hidden" name="feedback_id" value="${item.id}">
+                <textarea name="response" rows="3" placeholder="Write a response..." required style="background:#111827;color:#e5e7eb;border:1px solid #2e2e2e;border-radius:8px;padding:10px"></textarea>
+                <div style="display:flex;justify-content:flex-end"><button type="submit" class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:8px 14px"><i class="fas fa-paper-plane"></i> Send</button></div>
+              </form>
+            `;
+            wrap.appendChild(card);
+          });
+        }
+        document.getElementById('userFeedbackModal').style.display='flex';
+      }catch(e){
+        const wrap = document.getElementById('userFeedbackList');
+        wrap.innerHTML = '<div style="color:#ef4444">Error loading feedback.</div>';
+        document.getElementById('userFeedbackModal').style.display='flex';
+      }
+    }
+    function closeUserFeedbackModal(){
+      document.getElementById('userFeedbackModal').style.display='none';
+      document.getElementById('userFeedbackList').innerHTML='';
+    }
+  </script>
+
+{% endblock %}
+

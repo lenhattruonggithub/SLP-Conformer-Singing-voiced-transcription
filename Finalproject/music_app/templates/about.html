@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+.about {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 20px;
+}
+
+.about h2 {
+    color: #22c55e;
+    font-size: 32px;
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+.team-section {
+    margin-bottom: 50px;
+}
+
+.team-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 30px;
+    margin-top: 30px;
+}
+
+.team-member {
+    background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%);
+    border-radius: 16px;
+    padding: 30px;
+    text-align: center;
+    border: 1px solid #333;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    transition: all 0.3s ease;
+}
+
+.team-member:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(34,197,94,0.2);
+    border-color: #22c55e;
+}
+
+.member-photo {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin: 0 auto 20px;
+    border: 4px solid #22c55e;
+    box-shadow: 0 0 20px rgba(34,197,94,0.3);
+}
+
+.member-name {
+    color: #e8e8e8;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.member-role {
+    color: #8b5cf6;
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 15px;
+}
+
+.member-bio {
+    color: #bbb;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-top: 15px;
+}
+
+.feedback-section {
+    background: linear-gradient(135deg, #1e1e1e 0%, #2a2a2a 100%);
+    border-radius: 16px;
+    padding: 40px;
+    border: 1px solid #333;
+    margin-top: 50px;
+}
+
+.feedback-section h3 {
+    color: #22c55e;
+    font-size: 24px;
+    margin-bottom: 20px;
+}
+
+.feedback-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.feedback-form textarea {
+    width: 100%;
+    min-height: 150px;
+    padding: 15px;
+    border-radius: 10px;
+    border: 2px solid #333;
+    background: #0f0f0f;
+    color: #e8e8e8;
+    font-size: 14px;
+    font-family: inherit;
+    resize: vertical;
+    transition: all 0.3s ease;
+}
+
+.feedback-form textarea:focus {
+    outline: none;
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139,92,246,0.2);
+}
+
+.feedback-form button {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: white;
+    border: none;
+    padding: 14px 28px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    align-self: flex-start;
+}
+
+.feedback-form button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(34,197,94,0.4);
+}
+
+.feedback-form button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.feedback-message {
+    margin-top: 15px;
+    padding: 12px;
+    border-radius: 8px;
+    display: none;
+}
+
+.feedback-message.success {
+    background: rgba(34,197,94,0.1);
+    border: 1px solid #22c55e;
+    color: #22c55e;
+    display: block;
+}
+
+.feedback-message.error {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid #ef4444;
+    color: #ef4444;
+    display: block;
+}
+
+@media (max-width: 768px) {
+    .team-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .about {
+        padding: 20px 15px;
+    }
+}
+</style>
+
+<div class="about">
+    <h2>👥 Development Team</h2>
+    
+    <div class="team-section">
+        <div class="team-grid">
+            <div class="team-member">
+                <img src="{{ url_for('static', filename='team/leader.jpg') }}" alt="Leader" class="member-photo" onerror="this.src='https://via.placeholder.com/150?text=Leader'">
+                <div class="member-name">Le Nhat Truong</div>
+                <div class="member-role">Leader</div>
+                <div class="member-bio">
+                    Leading the development of Melody Scanner with expertise in audio processing and web technologies.
+                </div>
+            </div>
+            
+            <div class="team-member">
+                <img src="{{ url_for('static', filename='team/member1.jpg') }}" alt="Member 1" class="member-photo" onerror="this.src='https://via.placeholder.com/150?text=Member+1'">
+                <div class="member-name">Huynh Minh Thy</div>
+                <div class="member-role">Developer</div>
+                <div class="member-bio">
+                    Contributing to the core functionality and user experience of the platform.
+                </div>
+            </div>
+            
+            <div class="team-member">
+                <img src="{{ url_for('static', filename='team/member2.jpg') }}" alt="Member 2" class="member-photo" onerror="this.src='https://via.placeholder.com/150?text=Member+2'">
+                <div class="member-name">Le Thanh Thao</div>
+                <div class="member-role">Developer</div>
+                <div class="member-bio">
+                    Working on audio processing algorithms and backend infrastructure.
+                </div>
+            </div>
+            
+            <div class="team-member">
+                <img src="{{ url_for('static', filename='team/member3.jpg') }}" alt="Member 3" class="member-photo" onerror="this.src='https://via.placeholder.com/150?text=Member+3'">
+                <div class="member-name">Nguyen Trung Truc</div>
+                <div class="member-role">Developer</div>
+                <div class="member-bio">
+                    Contributing to the development and testing of audio processing features.
+                </div>
+            </div>
+            
+            <div class="team-member">
+                <img src="{{ url_for('static', filename='team/member4.jpg') }}" alt="Member 4" class="member-photo" onerror="this.src='https://via.placeholder.com/150?text=Member+4'">
+                <div class="member-name">Nguyen Vo An Xuan</div>
+                <div class="member-role">Developer</div>
+                <div class="member-bio">
+                    Working on user interface design and frontend development.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if session.get('user') %}
+        <div style="text-align:center;margin:30px 0">
+            <a href="{{ url_for('saved_files_page') }}" class="action-btn" style="display:inline-block">📂 View saved files list</a>
+        </div>
+    {% endif %}
+
+    <div class="feedback-section">
+        <h3>📩 Send Feedback</h3>
+        <p style="color:#9ca3af;margin-bottom:20px">We value your feedback! Please share your thoughts, suggestions, or report any issues you encounter.</p>
+        
+        <form class="feedback-form" id="feedbackForm">
+            <textarea 
+                id="feedbackText" 
+                name="feedback" 
+                placeholder="Enter your feedback here... (Please include your email if you'd like a response)"
+                required
+            ></textarea>
+            <button type="submit" id="submitFeedback">
+                <i class="fas fa-paper-plane"></i> Send Feedback
+            </button>
+        </form>
+        
+        <div id="feedbackMessage" class="feedback-message"></div>
+    </div>
+</div>
+
+<script>
+document.getElementById('feedbackForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('submitFeedback');
+    const messageDiv = document.getElementById('feedbackMessage');
+    const feedbackText = document.getElementById('feedbackText').value;
+    
+    if (!feedbackText.trim()) {
+        messageDiv.textContent = 'Please enter your feedback before submitting.';
+        messageDiv.className = 'feedback-message error';
+        return;
+    }
+    
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+    messageDiv.className = 'feedback-message';
+    messageDiv.style.display = 'none';
+    
+    try {
+        const response = await fetch('{{ url_for("send_feedback") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                feedback: feedbackText,
+                user: '{{ session.get("user") or "Anonymous" }}',
+                email: '{{ session.get("email") or "" }}'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            messageDiv.textContent = '✅ Thank you for your feedback! We have received your message.';
+            messageDiv.className = 'feedback-message success';
+            document.getElementById('feedbackText').value = '';
+        } else {
+            messageDiv.textContent = '❌ Error: ' + (result.error || 'Failed to send feedback. Please try again.');
+            messageDiv.className = 'feedback-message error';
+        }
+    } catch (error) {
+        messageDiv.textContent = '❌ Error: ' + error.message + '. Please try again later.';
+        messageDiv.className = 'feedback-message error';
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Feedback';
+    }
+});
+</script>
+
+{% endblock %}

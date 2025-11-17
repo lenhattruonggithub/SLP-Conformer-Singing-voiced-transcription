@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Melody Scanner - AI Music Processing</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .feature-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .feature-card h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .feature-card p {
+            color: #666;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .file-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: border-color 0.3s ease;
+        }
+
+        .file-input:hover {
+            border-color: #667eea;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: transform 0.2s ease;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+
+        .result-area {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .notes-display {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.9rem;
+        }
+
+        .track-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .track-item {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .track-item a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .track-item a:hover {
+            text-decoration: underline;
+        }
+
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 4px solid #c62828;
+        }
+
+        .success {
+            background: #e8f5e8;
+            color: #2e7d32;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 4px solid #2e7d32;
+        }
+
+        .audio-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .audio-controls input {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .audio-controls select {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .audio-controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎵 Melody Scanner</h1>
+            <p>AI-powered music processing and analysis platform</p>
+        </div>
+
+        <div class="features-grid">
+            <!-- 1. Vocal to Notes -->
+            <div class="feature-card">
+                <h3>🎤 Vocal to Notes</h3>
+                <p>Chuyển đổi giọng hát thành nốt nhạc sử dụng AI model</p>
+                
+                <input type="file" id="vocalFile" class="file-input" accept="audio/*">
+                
+                <button class="btn" onclick="convertVocalToNotes()">
+                    Convert to Notes
+                </button>
+                
+                <div class="loading" id="vocalLoading">
+                    <div class="spinner"></div>
+                    Processing audio...
+                </div>
+                
+                <div id="vocalResult" class="result-area" style="display: none;">
+                    <h4>Extracted Notes:</h4>
+                    <div id="notesDisplay" class="notes-display"></div>
+                </div>
+            </div>
+
+            <!-- 2. Track Separation -->
+            <div class="feature-card">
+                <h3>🎛️ Track Separation</h3>
+                <p>Tách bài hát thành 4 luồng: voice, bass, drums, other</p>
+                
+                <input type="file" id="separationFile" class="file-input" accept="audio/*">
+                
+                <button class="btn" onclick="separateTracks()">
+                    Separate Tracks
+                </button>
+                
+                <div class="loading" id="separationLoading">
+                    <div class="spinner"></div>
+                    Separating tracks...
+                </div>
+                
+                <div id="separationResult" class="result-area" style="display: none;">
+                    <h4>Separated Tracks:</h4>
+                    <div id="tracksList" class="track-list"></div>
+                </div>
+            </div>
+
+            <!-- 3. Tone Changer -->
+            <div class="feature-card">
+                <h3>🎚️ Tone Changer</h3>
+                <p>Thay đổi tone (pitch) của bài hát</p>
+                
+                <input type="file" id="toneFile" class="file-input" accept="audio/*">
+                
+                <div class="input-group">
+                    <label for="semitones">Số nửa cung (semitones):</label>
+                    <input type="number" id="semitones" value="0" min="-12" max="12">
+                </div>
+                
+                <button class="btn" onclick="changeTone()">
+                    Change Tone
+                </button>
+                
+                <div class="loading" id="toneLoading">
+                    <div class="spinner"></div>
+                    Changing tone...
+                </div>
+                
+                <div id="toneResult" class="result-area" style="display: none;">
+                    <h4>Result:</h4>
+                    <div id="toneOutput"></div>
+                </div>
+            </div>
+
+            <!-- 4. Audio Editor -->
+            <div class="feature-card">
+                <h3>✂️ Audio Editor</h3>
+                <p>Cắt ghép âm thanh trực tiếp trên web</p>
+                
+                <input type="file" id="editorFile" class="file-input" accept="audio/*">
+                
+                <div class="audio-controls">
+                    <div class="input-group">
+                        <label for="startTime">Start Time (s):</label>
+                        <input type="number" id="startTime" value="0" min="0" step="0.1">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="endTime">End Time (s):</label>
+                        <input type="number" id="endTime" value="0" min="0" step="0.1">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="editAction">Action:</label>
+                        <select id="editAction">
+                            <option value="cut">Cut</option>
+                            <option value="trim">Trim</option>
+                            <option value="fade_in">Fade In</option>
+                            <option value="fade_out">Fade Out</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <button class="btn" onclick="editAudio()">
+                    Edit Audio
+                </button>
+                
+                <div class="loading" id="editorLoading">
+                    <div class="spinner"></div>
+                    Editing audio...
+                </div>
+                
+                <div id="editorResult" class="result-area" style="display: none;">
+                    <h4>Result:</h4>
+                    <div id="editorOutput"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-time Processing Section -->
+        <div class="features-grid">
+            <!-- Real-time Tone Changer -->
+            <div class="feature-card">
+                <h3>🎚️ Real-time Tone Changer</h3>
+                <p>Thay đổi tone trong thời gian thực</p>
+                
+                <div class="input-group">
+                    <label for="realtimeSemitones">Số nửa cung:</label>
+                    <input type="range" id="realtimeSemitones" min="-12" max="12" value="0" 
+                           oninput="updateRealTimeTone()">
+                    <span id="realtimeSemitoneValue">0</span>
+                </div>
+                
+                <button class="btn" id="realtimeToneBtn" onclick="toggleRealTimeTone()">
+                    Start Real-time Processing
+                </button>
+                
+                <div class="loading" id="realtimeToneLoading" style="display: none;">
+                    <div class="spinner"></div>
+                    Processing real-time audio...
+                </div>
+                
+                <div id="realtimeToneStatus" class="result-area" style="display: none;">
+                    <h4>Status:</h4>
+                    <div id="realtimeToneOutput"></div>
+                </div>
+            </div>
+
+            <!-- Real-time Audio Editor -->
+            <div class="feature-card">
+                <h3>✂️ Real-time Audio Editor</h3>
+                <p>Cắt ghép âm thanh trong thời gian thực</p>
+                
+                <div class="audio-controls">
+                    <div class="input-group">
+                        <label for="realtimeStartTime">Start Time (s):</label>
+                        <input type="number" id="realtimeStartTime" value="0" min="0" step="0.1">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="realtimeEndTime">End Time (s):</label>
+                        <input type="number" id="realtimeEndTime" value="0" min="0" step="0.1">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="realtimeEditAction">Action:</label>
+                        <select id="realtimeEditAction">
+                            <option value="cut">Cut</option>
+                            <option value="trim">Trim</option>
+                            <option value="fade_in">Fade In</option>
+                            <option value="fade_out">Fade Out</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <button class="btn" id="realtimeEditBtn" onclick="toggleRealTimeEdit()">
+                    Start Real-time Editing
+                </button>
+                
+                <div class="loading" id="realtimeEditLoading" style="display: none;">
+                    <div class="spinner"></div>
+                    Editing real-time audio...
+                </div>
+                
+                <div id="realtimeEditStatus" class="result-area" style="display: none;">
+                    <h4>Status:</h4>
+                    <div id="realtimeEditOutput"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Utility functions
+        function showLoading(elementId) {
+            document.getElementById(elementId).style.display = 'block';
+        }
+
+        function hideLoading(elementId) {
+            document.getElementById(elementId).style.display = 'none';
+        }
+
+        function showResult(elementId) {
+            document.getElementById(elementId).style.display = 'block';
+        }
+
+        function showError(elementId, message) {
+            const resultDiv = document.getElementById(elementId);
+            resultDiv.innerHTML = `<div class="error">${message}</div>`;
+            resultDiv.style.display = 'block';
+        }
+
+        function showSuccess(elementId, message) {
+            const resultDiv = document.getElementById(elementId);
+            resultDiv.innerHTML = `<div class="success">${message}</div>`;
+            resultDiv.style.display = 'block';
+        }
+
+        // 1. Vocal to Notes
+        async function convertVocalToNotes() {
+            const fileInput = document.getElementById('vocalFile');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('Please select an audio file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('audio', file);
+
+            showLoading('vocalLoading');
+            hideResult('vocalResult');
+
+            try {
+                const response = await fetch('/api/vocal-to-notes', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                hideLoading('vocalLoading');
+
+                if (result.success) {
+                    displayNotes(result.notes);
+                    showResult('vocalResult');
+                } else {
+                    showError('vocalResult', result.error);
+                }
+            } catch (error) {
+                hideLoading('vocalLoading');
+                showError('vocalResult', 'Error: ' + error.message);
+            }
+        }
+
+        function displayNotes(notes) {
+            const notesDisplay = document.getElementById('notesDisplay');
+            let html = '<table style="width: 100%; border-collapse: collapse;">';
+            html += '<tr><th>Time (s)</th><th>Note</th><th>Frequency (Hz)</th><th>Confidence</th></tr>';
+            
+            notes.forEach(note => {
+                html += `<tr>
+                    <td>${note.time.toFixed(2)}</td>
+                    <td>${note.note}</td>
+                    <td>${note.frequency.toFixed(2)}</td>
+                    <td>${note.confidence.toFixed(3)}</td>
+                </tr>`;
+            });
+            
+            html += '</table>';
+            notesDisplay.innerHTML = html;
+        }
+
+        // 2. Track Separation
+        async function separateTracks() {
+            const fileInput = document.getElementById('separationFile');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('Please select an audio file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('audio', file);
+
+            showLoading('separationLoading');
+            hideResult('separationResult');
+
+            try {
+                const response = await fetch('/api/separate-tracks', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                hideLoading('separationLoading');
+
+                if (result.success) {
+                    displayTracks(result.tracks);
+                    showResult('separationResult');
+                } else {
+                    showError('separationResult', result.error);
+                }
+            } catch (error) {
+                hideLoading('separationLoading');
+                showError('separationResult', 'Error: ' + error.message);
+            }
+        }
+
+        function displayTracks(tracks) {
+            const tracksList = document.getElementById('tracksList');
+            let html = '';
+            
+            Object.entries(tracks).forEach(([trackName, filePath]) => {
+                const fileName = filePath.split('/').pop();
+                html += `<div class="track-item">
+                    <strong>${trackName.toUpperCase()}</strong><br>
+                    <a href="/download/${fileName}" download>Download</a>
+                </div>`;
+            });
+            
+            tracksList.innerHTML = html;
+        }
+
+        // 3. Tone Changer
+        async function changeTone() {
+            const fileInput = document.getElementById('toneFile');
+            const file = fileInput.files[0];
+            const semitones = document.getElementById('semitones').value;
+            
+            if (!file) {
+                alert('Please select an audio file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('audio', file);
+            formData.append('semitones', semitones);
+
+            showLoading('toneLoading');
+            hideResult('toneResult');
+
+            try {
+                const response = await fetch('/api/change-tone', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                hideLoading('toneLoading');
+
+                if (result.success) {
+                    const fileName = result.output_file.split('/').pop();
+                    document.getElementById('toneOutput').innerHTML = 
+                        `<div class="success">
+                            <p>${result.message}</p>
+                            <a href="/download/${fileName}" download class="btn">Download Result</a>
+                        </div>`;
+                    showResult('toneResult');
+                } else {
+                    showError('toneResult', result.error);
+                }
+            } catch (error) {
+                hideLoading('toneLoading');
+                showError('toneResult', 'Error: ' + error.message);
+            }
+        }
+
+        // 4. Audio Editor
+        async function editAudio() {
+            const fileInput = document.getElementById('editorFile');
+            const file = fileInput.files[0];
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            const action = document.getElementById('editAction').value;
+            
+            if (!file) {
+                alert('Please select an audio file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('audio', file);
+            formData.append('start_time', startTime);
+            formData.append('end_time', endTime);
+            formData.append('action', action);
+
+            showLoading('editorLoading');
+            hideResult('editorResult');
+
+            try {
+                const response = await fetch('/api/audio-editor', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                hideLoading('editorLoading');
+
+                if (result.success) {
+                    const fileName = result.output_file.split('/').pop();
+                    document.getElementById('editorOutput').innerHTML = 
+                        `<div class="success">
+                            <p>${result.message}</p>
+                            <a href="/download/${fileName}" download class="btn">Download Result</a>
+                        </div>`;
+                    showResult('editorResult');
+                } else {
+                    showError('editorResult', result.error);
+                }
+            } catch (error) {
+                hideLoading('editorLoading');
+                showError('editorResult', 'Error: ' + error.message);
+            }
+        }
+
+        // Helper function to hide results
+        function hideResult(elementId) {
+            document.getElementById(elementId).style.display = 'none';
+        }
+
+        // Real-time processing variables
+        let realTimeToneActive = false;
+        let realTimeEditActive = false;
+        let mediaRecorder = null;
+        let audioChunks = [];
+
+        // Real-time Tone Changer
+        function updateRealTimeTone() {
+            const slider = document.getElementById('realtimeSemitones');
+            const value = document.getElementById('realtimeSemitoneValue');
+            value.textContent = slider.value;
+        }
+
+        async function toggleRealTimeTone() {
+            const btn = document.getElementById('realtimeToneBtn');
+            const statusDiv = document.getElementById('realtimeToneStatus');
+            const outputDiv = document.getElementById('realtimeToneOutput');
+
+            if (!realTimeToneActive) {
+                try {
+                    // Request microphone access
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    
+                    realTimeToneActive = true;
+                    btn.textContent = 'Stop Real-time Processing';
+                    btn.style.background = 'linear-gradient(45deg, #e74c3c, #c0392b)';
+                    
+                    statusDiv.style.display = 'block';
+                    outputDiv.innerHTML = '<div class="success">Real-time tone processing active. Adjust slider to change pitch.</div>';
+                    
+                    // Start processing audio chunks
+                    startRealTimeToneProcessing(stream);
+                    
+                } catch (error) {
+                    outputDiv.innerHTML = `<div class="error">Error accessing microphone: ${error.message}</div>`;
+                    statusDiv.style.display = 'block';
+                }
+            } else {
+                realTimeToneActive = false;
+                btn.textContent = 'Start Real-time Processing';
+                btn.style.background = 'linear-gradient(45deg, #667eea, #764ba2)';
+                
+                // Stop all audio streams
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    mediaRecorder.stop();
+                }
+                
+                outputDiv.innerHTML = '<div class="success">Real-time processing stopped.</div>';
+            }
+        }
+
+        function startRealTimeToneProcessing(stream) {
+            // Create MediaRecorder for real-time processing
+            mediaRecorder = new MediaRecorder(stream);
+            
+            mediaRecorder.ondataavailable = async (event) => {
+                if (event.data.size > 0 && realTimeToneActive) {
+                    // Convert blob to base64 and send for processing
+                    const reader = new FileReader();
+                    reader.onload = async () => {
+                        const base64Audio = reader.result.split(',')[1];
+                        await processRealTimeTone(base64Audio);
+                    };
+                    reader.readAsDataURL(event.data);
+                }
+            };
+            
+            // Start recording in chunks
+            mediaRecorder.start(100); // 100ms chunks
+        }
+
+        async function processRealTimeTone(audioData) {
+            const semitones = document.getElementById('realtimeSemitones').value;
+            
+            try {
+                const response = await fetch('/api/real-time-tone', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        audio_data: audioData,
+                        semitones: parseInt(semitones)
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success && realTimeToneActive) {
+                    // Play processed audio (optional)
+                    // playProcessedAudio(result.processed_audio);
+                }
+                
+            } catch (error) {
+                console.error('Real-time processing error:', error);
+            }
+        }
+
+        // Real-time Audio Editor
+        async function toggleRealTimeEdit() {
+            const btn = document.getElementById('realtimeEditBtn');
+            const statusDiv = document.getElementById('realtimeEditStatus');
+            const outputDiv = document.getElementById('realtimeEditOutput');
+
+            if (!realTimeEditActive) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    
+                    realTimeEditActive = true;
+                    btn.textContent = 'Stop Real-time Editing';
+                    btn.style.background = 'linear-gradient(45deg, #e74c3c, #c0392b)';
+                    
+                    statusDiv.style.display = 'block';
+                    outputDiv.innerHTML = '<div class="success">Real-time audio editing active.</div>';
+                    
+                    startRealTimeEditProcessing(stream);
+                    
+                } catch (error) {
+                    outputDiv.innerHTML = `<div class="error">Error accessing microphone: ${error.message}</div>`;
+                    statusDiv.style.display = 'block';
+                }
+            } else {
+                realTimeEditActive = false;
+                btn.textContent = 'Start Real-time Editing';
+                btn.style.background = 'linear-gradient(45deg, #667eea, #764ba2)';
+                
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    mediaRecorder.stop();
+                }
+                
+                outputDiv.innerHTML = '<div class="success">Real-time editing stopped.</div>';
+            }
+        }
+
+        function startRealTimeEditProcessing(stream) {
+            mediaRecorder = new MediaRecorder(stream);
+            
+            mediaRecorder.ondataavailable = async (event) => {
+                if (event.data.size > 0 && realTimeEditActive) {
+                    const reader = new FileReader();
+                    reader.onload = async () => {
+                        const base64Audio = reader.result.split(',')[1];
+                        await processRealTimeEdit(base64Audio);
+                    };
+                    reader.readAsDataURL(event.data);
+                }
+            };
+            
+            mediaRecorder.start(100);
+        }
+
+        async function processRealTimeEdit(audioData) {
+            const action = document.getElementById('realtimeEditAction').value;
+            const startTime = document.getElementById('realtimeStartTime').value;
+            const endTime = document.getElementById('realtimeEndTime').value;
+            
+            try {
+                const response = await fetch('/api/real-time-edit', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        audio_data: audioData,
+                        action: action,
+                        start_time: parseFloat(startTime),
+                        end_time: parseFloat(endTime)
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success && realTimeEditActive) {
+                    // Update status with processing info
+                    const outputDiv = document.getElementById('realtimeEditOutput');
+                    outputDiv.innerHTML = `
+                        <div class="success">
+                            Processing: ${action} | Duration: ${result.duration.toFixed(2)}s
+                        </div>
+                    `;
+                }
+                
+            } catch (error) {
+                console.error('Real-time editing error:', error);
+            }
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (realTimeToneActive || realTimeEditActive) {
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    mediaRecorder.stop();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
+

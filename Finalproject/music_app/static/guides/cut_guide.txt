@@ -1,0 +1,24 @@
+📝 Purpose: Edit your audio by cutting or merging parts easily.
+
+✂️ Cut Mode
+📍 How to use:
+1. Upload an audio file → Click “Choose audio file” or “Mic”.
+2. Preview → Press Play to locate your section.
+3. Set Start and End times → Enter where the cut begins and ends.
+4. Choose your action:
+   - Cut → Keep only the selected part.
+   - Cut Out → Remove the selected part.
+5. Save result → Click Save and choose your format (MP3, M4A, WAV).
+
+💡 Tip: Use Cut Out to remove unwanted silences or noise between parts.
+
+🔗 Merge Mode
+📍 How to use:
+1. Switch to Merge tab → Click Merge at the top.
+2. Upload multiple audio files → Click “Choose audio files (multiple)”.
+3. Check your list → Uploaded files will appear in the black area.
+4. Set output format → Select MP3 or another format from the dropdown.
+5. Click “Merge Audio” → The files will be combined in the order you selected.
+6. Save → Click Save to download your merged track.
+
+💡 Tip: Rename files in numerical order to keep them merged in sequence.

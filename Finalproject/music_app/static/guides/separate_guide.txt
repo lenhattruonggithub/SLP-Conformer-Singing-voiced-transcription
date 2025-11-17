@@ -1,0 +1,13 @@
+📝 Purpose: Split a song into 4 separate tracks using Demucs AI:
+🎤 Vocals
+🎸 Bass
+🥁 Drums
+🎧 Other (instruments/background)
+
+📍How to use:
+1. Upload the song → Click “Choose audio file” or “Mic”.
+2. Start separation → Click “Start track separation”.
+3. Wait for AI processing → The tool will generate 4 new files.
+4. Listen or download → You can play or download each track individually.
+
+💡 Tip: Great for karaoke, remixing, or isolating vocals for training.

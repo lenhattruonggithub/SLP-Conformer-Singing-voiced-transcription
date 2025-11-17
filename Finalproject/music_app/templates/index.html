@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="page-title">New Releases</h1>
+
+<div class="function-grid">
+    <div class="function-card">
+        <h3><i class="fas fa-music"></i> Vocal to Notes</h3>
+        <p>Convert vocals to musical notes using AI model</p>
+        <a href="{{ url_for('melody') }}" class="action-btn">Start Processing</a>
+    </div>
+    
+    <div class="function-card">
+        <h3><i class="fas fa-layer-group"></i> Track Separation</h3>
+        <p>Separate into 4 stems: voice, bass, drums, other</p>
+        <a href="{{ url_for('separate') }}" class="action-btn">Start Separation</a>
+    </div>
+    
+    <div class="function-card">
+        <h3><i class="fas fa-sliders-h"></i> Tone Changer</h3>
+        <p>Change the tone (pitch) of your song, audio</p>
+        <a href="{{ url_for('pitch') }}" class="action-btn">Change Tone</a>
+    </div>
+    
+    <div class="function-card">
+        <h3><i class="fas fa-cut"></i> Audio Editor</h3>
+        <p>Cut and merge audio directly on the web</p>
+        <a href="{{ url_for('cut') }}" class="action-btn">Edit Audio</a>
+    </div>
+    
+    <div class="function-card">
+        <h3><i class="fas fa-folder"></i> Saved Files</h3>
+        <p>View and manage saved files</p>
+        <a href="{{ url_for('saved_files_page') }}" class="action-btn">View Files</a>
+    </div>
+    
+    <div class="function-card">
+        <h3><i class="fas fa-info-circle"></i> About</h3>
+        <p>Learn about Melody Scanner</p>
+        <a href="{{ url_for('about') }}" class="action-btn">Learn More</a>
+    </div>
+</div>
+{% endblock %}

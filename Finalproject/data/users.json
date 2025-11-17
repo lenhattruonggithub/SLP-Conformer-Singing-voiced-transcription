@@ -1,0 +1,24 @@
+{
+  "Thy123@gmail.cot": {
+    "name": "B",
+    "email": "Thy123@gmail.cot",
+    "password": "1234567",
+    "dob": "2000-11-14",
+    "address": "abc/3a"
+  },
+  "thy@gmail.com": {
+    "name": "Thy",
+    "email": "thy@gmail.com",
+    "password": "123456",
+    "dob": "2000-11-26",
+    "address": "FSAfppt",
+    "created_at": 1762762875.4991636
+  },
+  "admin@melodyscanner.com": {
+    "name": "admin",
+    "email": "admin@melodyscanner.com",
+    "password": "123456",
+    "dob": "2000-11-13",
+    "address": "FSAfppthhhhhhh"
+  }
+}
